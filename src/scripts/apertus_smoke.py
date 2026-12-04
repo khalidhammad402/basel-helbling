@@ -2,9 +2,10 @@
 
 Sends the spec's example utterances (§6.1, §13) through the real endpoint and the same
 validation as /api/voice, then compares the validated actions with what we expect.
-Writes src/results/apertus_smoke.json (no secrets, no guest data) for the technical report.
+Writes src/results/apertus_smoke_<model>.json (no secrets, no guest data) for the technical report.
 
-Usage (repo root):  .venv/Scripts/python src/scripts/apertus_smoke.py
+Usage (repo root):  .venv/Scripts/python src/scripts/apertus_smoke.py [model ...]
+With no model given, the LLM_NAME from .env is used. One results file per model.
 """
 from __future__ import annotations
 
@@ -50,10 +51,7 @@ CASES = [
 ]
 
 
-def main() -> None:
-    settings = Settings.load()
-    if not settings.llm_base_url:
-        sys.exit("LLM_BASE_URL is not set (.env)")
+def run_model(settings: Settings) -> None:
     client, options = apertus.ApertusClient(settings), load_options()
     results, correct = [], 0
     for screen, lang, transcript, expected in CASES:
@@ -68,9 +66,17 @@ def main() -> None:
         print(f"{'ok  ' if ok else 'MISS'} {seconds:5.1f}s [{screen}] {transcript!r}\n"
               f"     -> {json.dumps(out['actions'], ensure_ascii=False)} | {out['reply']!r}")
     summary = {"model": settings.llm_name, "correct": correct, "total": len(CASES), "results": results}
-    out_path = SRC / "results" / "apertus_smoke.json"
+    out_path = SRC / "results" / f"apertus_smoke_{settings.llm_name}.json"
     out_path.write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"\n{correct}/{len(CASES)} as expected; wrote {out_path}")
+    print(f"\n{settings.llm_name}: {correct}/{len(CASES)} as expected; wrote {out_path}\n")
+
+
+def main() -> None:
+    base = Settings.load()
+    if not base.llm_base_url:
+        sys.exit("LLM_BASE_URL is not set (.env)")
+    for model in sys.argv[1:] or [base.llm_name]:
+        run_model(Settings.load(llm_name=model))
 
 
 if __name__ == "__main__":

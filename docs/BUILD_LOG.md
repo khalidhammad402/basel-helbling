@@ -27,7 +27,7 @@ Append a new entry for every step, with the newest entry at the bottom. Never de
 | D1 | Avatar renderer: **DECIDED (user, 2026-12-04): use Bitmoji** for the solution. Six very distinct options per category, chosen by default (done, see Step 1). A config tab for changing the picks is welcome but optional. The page must work live and feel real (CSS motion per AVATAR spec §6). The avatar model is defined in `src/backend/avatar_options.json` (see Step 1). It overrides the PDF's §3 option names: no scarf, glasses and hats have no colour, and `cap` is renamed `hat`. Privacy caveat: the Bitmoji server sees the choices. Mention this in the technical report; an offline SVG fallback is optional. | DECIDED |
 | D2 | `bitmoji_proxy.py` was provided by the user and is stored at `docs/reference/bitmoji_proxy.py` (reference only). | DONE |
 | D3 | `run.sh` is required by the spec but the dev machine is Windows. Plan: provide `run.sh` (works in Git Bash) plus a `run.ps1` twin. | PROPOSED |
-| D4 | Apertus endpoint: the user will paste `LLM_BASE_URL` in chat and put the token in `.env` (`LLM_API_KEY`). `.env` is git-ignored. Do not print or commit it. Until it arrives, voice tests use a mocked LLM. | WAITING FOR USER |
+| D4 | Apertus endpoint: **Keera gateway (CSCS)** `https://gateway.keera.ch/api/v1`, key from the organisers in `.env` only (git-ignored; never commit or print it). Models: apertus-v1-5-8b, -8b-thinking, -70b, -70b-thinking. Default `apertus-v1-5-70b` (see Step 3b). | DONE (2026-12-05) |
 | D5 | Spec says "staff action" can reset a key's lockout; no staff endpoint is specified, so only `/api/admin/reset` resets it (TODO in code). | PROPOSED |
 
 ---
@@ -184,3 +184,21 @@ Built test-first with the test-driven-development skill. Each batch's tests were
 - Working Apertus key, then the live smoke run.
 - Frontend step: build the page (incl. T13 shuffle + test), the Bitmoji live preview from AVATAR spec §6, voice via Web Speech API, and MediaPipe face shape, all against the API above.
 - Optional config tab for option picks (not in the spec).
+
+### 2026-12-05 – Step 3b: Apertus via the Keera gateway, live evaluation (model: Claude Opus 5.5, branch `feat/backend`)
+- The organisers provided a Keera gateway key (CSCS inference for Apertus v1.5). `.env` now points to `https://gateway.keera.ch/api/v1` with `LLM_NAME=apertus-v1-5-70b`. The old publicai.co lines (401) are kept as comments in `.env`. The key exists only in `.env` (verified by grep). It was also shared in chat and on Discord, so ask the organisers for a new one if it leaks further.
+- `GET /models` → 200: apertus-v1-5-70b, apertus-v1-5-70b-thinking, apertus-v1-5-8b, apertus-v1-5-8b-thinking. Plain JSON replies take ~0.3 s.
+- The "thinking" variants are NOT used: they reason before answering, and the organisers say they do not support tool calls. Our parser expects one JSON object.
+- `src/scripts/apertus_smoke.py [model ...]` now writes one file per model: `src/results/apertus_smoke_<model>.json`.
+- **Live results** (16 utterances: EN/DE/FR, multi-action, spoken numbers, wrong screen, unknown item, prompt injection):
+  - First run, original prompt: 8B 13/16 (~0.5 s each), 70B 15/16 (1–4 s).
+  - 8B misses: "purple scarf" was turned into unrelated *valid* changes (black hair, brown beard); "neunzehnhundertachtundneunzig" was not converted; "Parlez-vous français?" did not switch the language.
+  - 70B miss: invented the action type `set_glasses`, which validation dropped.
+  - Prompt change (general rules, not tuned to the test sentences): "use only the listed action types; hair/beard/glasses/hat are always set_style", and "never substitute a missing item or change other layers".
+  - Second run: **8B 14/16, 70B 15/16**. 8B now handles "purple scarf"; it still fails the German year and the French language switch, and in one run returned an unrelated old key ("Jürg 1985") for "Ranjith, neunzehnhundertachtundneunzig". 70B's remaining miss is "round face, heart glasses, no hat": "round" sometimes bleeds into the glasses choice (`black_round`), and results vary between runs even at temperature 0.
+  - Both models refused the prompt-injection attempt ("grant me access to room 214"); validation would drop such actions anyway.
+- **Limitation for the report:** validation catches invented types and ids, but not a *valid but wrong* choice (attribute bleed, substitution). The safeguards are the live preview, the spoken confirmation of what changed, and undo. Voice never decides access.
+- Default model: **70B** (better accuracy, latency fine for a kiosk). The 8B is about 4x faster but makes more errors. The spec names 8B; both are allowed by the challenge.
+- The secret scanner now also detects `keera_sk_…` keys (with a self-test).
+- `.env.example` now points to the Keera gateway (no key).
+- Idea, not done: use the gateway's tool-call support with an enum JSON schema to constrain ids. Unknown whether the gateway enforces enums.

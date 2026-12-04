@@ -78,9 +78,13 @@ Option ids (use ids exactly as written; never invent new ones):
 
 Rules:
 - Answer with ONE JSON object only, no other text: {RESPONSE_FORMAT}
+- Use only the action types listed above; there are no others. Choosing hair, a beard,
+  glasses or a hat is always set_style with that layer, e.g. {{"type":"set_style","layer":"glasses","value":"<glasses id>"}}.
 - One utterance can contain several actions, e.g. "round face, blue hair, no hat" gives 3 actions.
 - "<colour> <hair|beard>" is set_colour; a hat or glasses colour is part of the option id
   (e.g. "blue cap" is set_style hat blue_cap).
+- If the guest asks for an item or colour that is not in the option ids, do NOT substitute
+  something else and do NOT change other layers: return no action for it.
 - Convert spoken numbers in any language to digits: rooms, codes and 4-digit birth years.
 - If the request does not fit an allowed action or an option id, return no actions and say so
   briefly in "reply".
