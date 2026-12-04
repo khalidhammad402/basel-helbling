@@ -136,3 +136,51 @@ Append a new entry for every step, with the newest entry at the bottom. Never de
 - Rules now in force for every PR: feature branch (not main/master); at most 50 files, 10,000 lines and 10 added comment lines; a final newline in every file; no edits to README.md, LICENSE, SECURITY.md or CODE_OF_CONDUCT.md; commit messages of at most 500 characters from a single author; a non-empty description of at most 2,500 characters with at most 2 emoji and 5 code references. Account-level rules (account age, profile, merge ratio) cannot be checked locally.
 - **Open issue:** the current uncommitted setup is 138 files, 107 of them in `.claude/skills/`, so as one PR it would fail max-changed-files (50). Options: commit the tooling bootstrap directly to `main` (push runs do not use the PR checker), or split it into several PRs. Waiting for the user's choice. Our own code has 7 comment lines, which is within the limit of 10.
 - CLAUDE.md is updated: the pre-PR review is replaced by the anti-slop code checker section.
+
+### 2026-12-04 – Bootstrap commit (model: Claude Opus 5.5)
+- User chose option 1: commit the setup directly to `main`, once. Commit `c9709e1` ("chore: bootstrap specs, Bitmoji options and anti-slop tooling") contains 139 files, 107 of them in `.claude/skills/`. The pre-commit hook ran all checks and they passed.
+- Added `.gitattributes` (`text=auto`; LF for `*.sh` and `src/checks/pre-commit`; `*.png` binary).
+- Not pushed yet. From now on, all work goes on feature branches and through PRs, where the anti-slop code checker applies.
+
+### 2026-12-04/05 – Step 3: backend (model: Claude Opus 5.5, branch `feat/backend`)
+Built test-first with the test-driven-development skill. Each batch's tests were written and seen to fail (missing modules) before the code was written.
+
+**Run:** `bash src/run.sh` or `powershell -File src/run.ps1` installs requirements into `.venv` and starts uvicorn on http://127.0.0.1:8000 from `src/`. The database `src/data/hoteltwin.db` (git-ignored) is created and seeded on first start. Override the path with `HOTELTWIN_DB`. If `src/frontend/` exists, it is served at `/`.
+**Tests:** `python src/checks/all.py`, or from `src/`: `../.venv/Scripts/python -m pytest`. 108 tests pass. Confirmed cases: **12 of 13 correct**. T13 (lockout option order reshuffled per attempt) is a frontend behaviour and stays pending until the frontend step.
+
+**Modules (`src/backend/`)**
+- `config.py`: `Settings` holds all defaults in one place. Env vars override `.env`, which overrides the defaults. Defaults: key_max_failures 3, robot_max_failures 5 per 3600 s, code TTL 24 h, session TTL 900 s, expiry job every 3600 s, min_response_s 0.35, confidence 0.85/0.5, LLM timeout 30 s.
+- `keys.py`: `build_key()` (NFKD, A–Z only, first 4 letters + year, 1900..current year).
+- `options.py`: loads `avatar_options.json` and provides `validate_avatar()` (strict: unknown layers/values → `AvatarError`; missing nullable layers → none; missing skin → default) and `public_options()`.
+- `matching.py`: `canonical()` = `face=…|hair=style:colour|beard=…|glasses=…|hat=…` (skin ignored); `avatars_match()` uses `hmac.compare_digest`.
+- `db.py`: SQLite schema exactly as spec §8, plus seeding from `seed.json` with date offsets so bookings are always current, `reset()`, `audit()`, and `utcnow()` (patchable clock).
+- `seed.json`: rooms 214 (Ranjith G. 1998, Priya G. 2000; codes A7K9Q2, P4R8M1), 305 (Jürg M. 1985; J3M8X4), 112 (Li W. 1990; L5T2W7), and 401 (Marta R., checked out; Z9Y8X7, used to demo an inactive booking). **There is one code per guest because codes are single use** (the spec has one code per booking but two guests in 214). Last names are invented mock data.
+- `booking_provider.py`: `BookingProvider` ABC + `MockBookingProvider` (find_enrolment, guests, is_active, room_of, mark_code_used, checkout).
+- `limits.py`: `key_locked()`, `robot_locked()` (rolling window), `record_failure()` (key + robot), `reset_key()`.
+- `prompts.py`: action set (§6.1) with allowed screens; `system_prompt()` (role, full action set, public option ids with labels, screen, language, JSON-only rules); `user_message()` (transcript, draft, screen, language only).
+- `apertus.py`: `ApertusClient` (OpenAI-compatible `{LLM_BASE_URL}/chat/completions`, temperature 0); `parse_response()` (tolerates ```json fences); `validate_actions()` (screen allow-list, layer/value from option list, strips unknown fields, normalises codes); `interpret()` (retries invalid JSON once; LLM error → FALLBACK; confidence < 0.5 → USE_SCREEN; 0.5–0.85 → clarify; all actions dropped → ASK_AGAIN; some dropped → PARTIAL reply).
+- `main.py`: `create_app(settings, llm, provider)` with every spec §10 endpoint plus `GET /avatar` (Bitmoji proxy, 502 on failure). Includes in-memory sessions, a minimum response time for lockout start/verify, the expiry job (on start + hourly), and the frontend static mount.
+
+**Behaviour decisions (interpretations; not specified in the spec)**
+- Screens: `start`, `checkin`, `checkin_builder`, `lockout`, `lockout_builder`, `result`. The spec's "builder" means both builder screens; "check-in builder only" means `checkin_builder`.
+- `select_guest` accepts `{"index": n}` or `{"name": "<first name>"}`. Apertus never receives guest names, so the frontend resolves a name to an index.
+- The limit-reaching failure itself returns "staff": the 3rd per key and the 5th per robot hour (consistent with T4/T5).
+- A locked key or locked robot returns "staff" already at `lockout/start`.
+- A correct twin whose booking is no longer active returns "staff" and logs a staff_escalation.
+- Unknown session → 404; invalid avatar → 422 (not counted as a try); save without selecting a guest → 409; impossible birth year at lockout/start → 422.
+- Re-enrolling the same booking guest replaces their previous record. The uniqueness check (same key + same twin → `already_taken`) never compares a guest with themselves.
+- Guest `expires_at` = the checkout date at 23:59:59 UTC.
+- Audit events for failures have `room` = null, so the log does not reveal whether a key exists.
+- Missing `confidence` from the LLM is treated as the apply threshold. Validation still drops anything invalid.
+
+**Live verification (2026-12-05)**
+- A real uvicorn run with a temp DB: options OK; `/avatar` returned a live Bitmoji PNG (41 KB); enrol 305 → save OK; wrong rebuild → retry (0.40 s); right rebuild with a different skin → granted room 305 (0.37 s); voice → fallback; checkout → deleted 1.
+- **Apertus: the endpoint `https://api.publicai.co/v1`, model `apertus-v1-5-70b`, answers HTTP 401 "Authorization Failed"** for /models and /chat/completions. The key in `.env` is well-formed (no Bearer prefix, quotes or whitespace), so it is probably invalid, expired or not activated. **The user must provide a working key**, then run `.venv/Scripts/python src/scripts/apertus_smoke.py` (16 utterances from spec §6/§13 incl. a prompt-injection attempt; writes `src/results/apertus_smoke.json` for the report).
+- The spec names "Apertus v1.5 (8B)"; the .env uses the 70B model. Both are allowed by the challenge.
+
+**Other files:** `src/run.sh`, `src/run.ps1`, `.env.example` (no secret), `src/scripts/apertus_smoke.py`, and `src/pytest.ini` (filters two third-party deprecation warnings). Tests: `src/tests/helpers.py`, `test_keys.py`, `test_matching.py`, `test_voice_validation.py`, `test_limits.py`, `test_api.py`; fixtures `clock` and `make_client` are in `conftest.py`.
+
+**Open / next**
+- Working Apertus key, then the live smoke run.
+- Frontend step: build the page (incl. T13 shuffle + test), the Bitmoji live preview from AVATAR spec §6, voice via Web Speech API, and MediaPipe face shape, all against the API above.
+- Optional config tab for option picks (not in the spec).
