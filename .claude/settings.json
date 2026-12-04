@@ -1,0 +1,61 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=\"$(command -v graphify || echo \"$HOME/.local/bin/graphify.exe\")\"; if [ -x \"$G\" ]; then \"$G\" hook-guard search; fi",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=\"$(command -v graphify || echo \"$HOME/.local/bin/graphify.exe\")\"; if [ -x \"$G\" ]; then \"$G\" hook-guard read; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/src/checks/hook.py\" post",
+            "timeout": 180
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/src/checks/hook.py\" stop",
+            "timeout": 240
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=\"$(command -v graphify || echo \"$HOME/.local/bin/graphify.exe\")\"; if [ -x \"$G\" ]; then \"$G\" hook-guard compact; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

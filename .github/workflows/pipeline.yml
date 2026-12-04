@@ -1,0 +1,38 @@
+name: Pipeline
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r src/requirements.txt
+      - name: Run every check
+        if: github.event_name != 'pull_request'
+        run: python src/checks/all.py --baseline HEAD~1
+      - name: Run every check + anti-slop code checker
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: origin/${{ github.base_ref }}
+          TARGET: ${{ github.base_ref }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr_body.md"
+          python src/checks/all.py --baseline "$BASE" --pr-title "$PR_TITLE" \
+            --pr-body-file "$RUNNER_TEMP/pr_body.md" --base-ref "$BASE" --target-branch "$TARGET"

@@ -1,0 +1,102 @@
+{
+  "_about": "Confirmed acceptance cases (HotelTwin build spec §13). Every case must be covered by a pytest test marked @pytest.mark.case(\"<id>\"). Never change an `expected` value or delete a case to get to green: src/checks/run_cases.py compares this file with the last commit and fails on that. New cases may be added.",
+  "cases": [
+    {
+      "id": "T1",
+      "name": "Layer 1 key building",
+      "input": [["Ranjith", 1998], ["Jürg", 1985], ["Li", 1990]],
+      "expected": ["RANJ1998", "JURG1985", "LI1990"],
+      "confirmedBy": "Build spec §13 T1 and §4"
+    },
+    {
+      "id": "T2",
+      "name": "Same avatar with different skin tone matches",
+      "input": {
+        "saved":   {"face": "round", "skin": "skin_2", "hair": {"style": "afro", "colour": "red"}, "beard": null, "glasses": "heart_shades", "hat": "crown"},
+        "rebuilt": {"face": "round", "skin": "skin_5", "hair": {"style": "afro", "colour": "red"}, "beard": null, "glasses": "heart_shades", "hat": "crown"}
+      },
+      "expected": {"match": true},
+      "confirmedBy": "Build spec §13 T2 and §3.3"
+    },
+    {
+      "id": "T3",
+      "name": "One colour different does not match",
+      "input": {
+        "saved":   {"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": {"style": "full", "colour": "brown"}, "glasses": "black_round", "hat": null},
+        "rebuilt": {"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": {"style": "full", "colour": "blonde"}, "glasses": "black_round", "hat": null}
+      },
+      "expected": {"match": false},
+      "confirmedBy": "Build spec §13 T3, adapted to the Bitmoji option set (BUILD_LOG decision D1): glasses and hats have no separate colour, so the differing colour is the beard colour"
+    },
+    {
+      "id": "T4",
+      "name": "Unknown key behaves exactly like a wrong avatar",
+      "input": {"first_name": "Nobody", "birth_year": 1970, "attempts": 4},
+      "expected": {"responses": ["retry", "retry", "staff", "staff"], "same_body_as_wrong_avatar": true},
+      "confirmedBy": "Build spec §13 T4, §5.2 step 2 and §11.2-3"
+    },
+    {
+      "id": "T5",
+      "name": "3 wrong rebuilds for one key lock that key",
+      "input": {"key_of": ["Ranjith", 1998], "wrong_attempts": 3, "then": "correct avatar"},
+      "expected": {"responses": ["retry", "retry", "staff", "staff"]},
+      "confirmedBy": "Build spec §13 T5 and §11.3"
+    },
+    {
+      "id": "T6",
+      "name": "5 wrong rebuilds across keys within 1 hour lock the robot",
+      "input": {"wrong_attempts_on_different_keys": 5, "then": "lockout/start for any other key"},
+      "expected": {"result_after_limit": "staff"},
+      "confirmedBy": "Build spec §13 T6 and §11.4"
+    },
+    {
+      "id": "T7",
+      "name": "Enrolment code reused",
+      "input": {"room": "214", "code": "seeded code for booking 214", "uses": 2},
+      "expected": {"second_use": {"error": "ask_staff"}},
+      "confirmedBy": "Build spec §13 T7 and §11.1"
+    },
+    {
+      "id": "T8",
+      "name": "Voice: two edits in one utterance on the builder",
+      "input": {"screen": "builder", "transcript": "blue cap and no beard"},
+      "expected": {"actions": [{"type": "set_style", "layer": "hat", "value": "blue_cap"}, {"type": "remove", "layer": "beard"}]},
+      "confirmedBy": "Build spec §13 T8, adapted to the Bitmoji option set (BUILD_LOG decision D1): 'red cap' became 'blue cap' because hats are fixed shape+colour options"
+    },
+    {
+      "id": "T9",
+      "name": "Voice: unknown value is dropped",
+      "input": {"screen": "builder", "transcript": "purple scarf"},
+      "expected": {"actions": [], "guest_asked_again": true},
+      "confirmedBy": "Build spec §13 T9 and §6.4.3"
+    },
+    {
+      "id": "T10",
+      "name": "Voice: set_key on the builder screen is dropped",
+      "input": {"screen": "builder", "llm_actions": [{"type": "set_key", "first_name": "Ranjith", "birth_year": 1998}]},
+      "expected": {"actions": []},
+      "confirmedBy": "Build spec §13 T10 and §6.4.2"
+    },
+    {
+      "id": "T11",
+      "name": "Checkout of booking 214 deletes both guests",
+      "input": {"enrolled": ["Ranjith G.", "Priya G."], "checkout_room": "214"},
+      "expected": {"deleted": 2, "remaining_guests_for_booking": 0},
+      "confirmedBy": "Build spec §13 T11 and §5.3"
+    },
+    {
+      "id": "T12",
+      "name": "Apertus offline: touch-only flows still work",
+      "input": {"llm": "unreachable", "flows": ["check-in", "lockout"]},
+      "expected": {"enrol_ok": true, "lockout_result": "granted", "voice_reply_is_fallback": true},
+      "confirmedBy": "Build spec §13 T12 and §2.2"
+    },
+    {
+      "id": "T13",
+      "name": "Lockout option order is reshuffled each attempt",
+      "input": {"attempts": 2},
+      "expected": {"order_differs": true, "option_sets_identical": true},
+      "confirmedBy": "Build spec §13 T13 and §3.4"
+    }
+  ]
+}

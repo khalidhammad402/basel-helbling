@@ -25,3 +25,19 @@ build/
 .DS_Store
 .idea/
 .vscode/
+
+# Regenerable Bitmoji validation artefacts (run src/scripts/validate_bitmoji_ids.py)
+src/results/thumbs/
+src/results/sheets/
+
+# Local SQLite database
+*.db
+
+# Skill archives (installed copies live in .claude/skills/)
+*.skill
+
+# graphify: local, regenerable knowledge graph (graphify update .)
+graphify-out/
+
+# Claude Code hook state
+.claude/.stop_hook_blocks

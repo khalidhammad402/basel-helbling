@@ -1,0 +1,6 @@
+#!/bin/sh
+# Red checks, no commit (anti-slop stretch goal). Bypass only in emergencies: git commit --no-verify
+PY=python
+[ -x .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe
+[ -x .venv/bin/python ] && PY=.venv/bin/python
+exec "$PY" src/checks/all.py

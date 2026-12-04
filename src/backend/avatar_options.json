@@ -1,0 +1,100 @@
+{
+  "_about": "Default Hotel Twin option set (Bitmoji renderer). Every bitmoji ID here was validated live by src/scripts/validate_bitmoji_ids.py (status ok) and picked by eye from the contact sheets for maximum visual difference. Option `id`s are the stable public names used in saved avatars, matching and Apertus voice actions; `bitmoji` maps an option to URL parameters. Change picks here (or later via the config tab), never in code.",
+  "version": 1,
+  "renderer": "bitmoji",
+  "bitmoji_base": {
+    "scale": 3, "gender": 1, "style": 5, "rotation": 0,
+    "brow": 1555, "cheek_details": 1356, "ear": 1423, "eye": 1614,
+    "nose": 1436, "mouth": 2337, "pupil": 2152, "pupil_tone": 8026746
+  },
+  "colours": {
+    "black":  {"label": "Black",  "hex": "#1f1e1e", "hair_tone": 2039326,  "beard_tone": 3553071},
+    "brown":  {"label": "Brown",  "hex": "#84532a", "hair_tone": 8672042,  "beard_tone": 8935738},
+    "blonde": {"label": "Blonde", "hex": "#e1cb9a", "hair_tone": 14797722, "beard_tone": 11570997},
+    "red":    {"label": "Red",    "hex": "#cc3333", "hair_tone": 13382451, "beard_tone": 11152171},
+    "blue":   {"label": "Blue",   "hex": "#3399ff", "hair_tone": 3381759,  "beard_tone": 164093},
+    "green":  {"label": "Green",  "hex": "#00ff00", "hair_tone": 65280,    "beard_tone": 248322}
+  },
+  "layers": {
+    "face": {
+      "label": "Face shape", "in_match": true, "nullable": false, "has_colour": false,
+      "options": [
+        {"id": "oval",    "label": "Oval",    "bitmoji": {"face_proportion": 16, "jaw": 1392}},
+        {"id": "round",   "label": "Round",   "bitmoji": {"face_proportion": 13, "jaw": 1403}},
+        {"id": "square",  "label": "Square",  "bitmoji": {"face_proportion": 7,  "jaw": 1404}},
+        {"id": "heart",   "label": "Heart",   "bitmoji": {"face_proportion": 1,  "jaw": 1388}},
+        {"id": "diamond", "label": "Diamond", "bitmoji": {"face_proportion": 1,  "jaw": 1405}},
+        {"id": "long",    "label": "Long",    "bitmoji": {"face_proportion": 10, "jaw": 1391}}
+      ]
+    },
+    "skin": {
+      "label": "Skin tone", "in_match": false, "nullable": false, "has_colour": false, "default": "skin_3",
+      "options": [
+        {"id": "skin_1", "label": "Very light", "hex": "#ffeced", "bitmoji": {"skin_tone": 16772589}},
+        {"id": "skin_2", "label": "Light",      "hex": "#f8bd99", "bitmoji": {"skin_tone": 16301209}},
+        {"id": "skin_3", "label": "Light tan",  "hex": "#dfc283", "bitmoji": {"skin_tone": 14664067}},
+        {"id": "skin_4", "label": "Tan",        "hex": "#d59059", "bitmoji": {"skin_tone": 13996377}},
+        {"id": "skin_5", "label": "Brown",      "hex": "#93552d", "bitmoji": {"skin_tone": 9655597}},
+        {"id": "skin_6", "label": "Dark",       "hex": "#643419", "bitmoji": {"skin_tone": 6566937}}
+      ]
+    },
+    "hair": {
+      "label": "Hair", "in_match": true, "nullable": true, "has_colour": true, "colour_param": "hair_tone",
+      "none_bitmoji": {"hair": -1},
+      "options": [
+        {"id": "short",   "label": "Short",    "bitmoji": {"hair": 1303}},
+        {"id": "spiky",   "label": "Spiky",    "bitmoji": {"hair": 1719}},
+        {"id": "mohawk",  "label": "Mohawk",   "bitmoji": {"hair": 1700}},
+        {"id": "top_knot","label": "Top knot", "bitmoji": {"hair": 1656}},
+        {"id": "afro",    "label": "Afro",     "bitmoji": {"hair": 1332}},
+        {"id": "long",    "label": "Long",     "bitmoji": {"hair": 1307}}
+      ]
+    },
+    "beard": {
+      "label": "Beard", "in_match": true, "nullable": true, "has_colour": true, "colour_param": "beard_tone",
+      "none_bitmoji": {"beard": -1},
+      "options": [
+        {"id": "full",         "label": "Full beard",   "bitmoji": {"beard": 1629}},
+        {"id": "handlebar",    "label": "Handlebar moustache", "bitmoji": {"beard": 1636}},
+        {"id": "chin_beard",   "label": "Chin beard",   "bitmoji": {"beard": 1642}},
+        {"id": "mutton_chops", "label": "Mutton chops", "bitmoji": {"beard": 1639}},
+        {"id": "stubble",      "label": "Stubble",      "bitmoji": {"beard": 1643}},
+        {"id": "circle",       "label": "Circle beard", "bitmoji": {"beard": 1638}}
+      ]
+    },
+    "glasses": {
+      "label": "Glasses", "in_match": true, "nullable": true, "has_colour": false,
+      "_note": "Bitmoji has no glasses colour parameter, so each option is a fixed shape + colour.",
+      "none_bitmoji": {"glasses": -1},
+      "options": [
+        {"id": "black_round",     "label": "Black round frames",   "bitmoji": {"glasses": 2473}},
+        {"id": "yellow_square",   "label": "Yellow square frames", "bitmoji": {"glasses": 2453}},
+        {"id": "green_cat_eye",   "label": "Green cat-eye",        "bitmoji": {"glasses": 2381}},
+        {"id": "blue_aviator",    "label": "Blue aviators",        "bitmoji": {"glasses": 2446}},
+        {"id": "heart_shades",    "label": "Red heart shades",     "bitmoji": {"glasses": 2415}},
+        {"id": "black_sunglasses","label": "Black sunglasses",     "bitmoji": {"glasses": 2841}}
+      ]
+    },
+    "hat": {
+      "label": "Hat", "in_match": true, "nullable": true, "has_colour": false,
+      "_note": "Bitmoji has no hat colour parameter, so each option is a fixed shape + colour.",
+      "none_bitmoji": {"hat": -1},
+      "options": [
+        {"id": "cowboy_hat",   "label": "Brown cowboy hat", "bitmoji": {"hat": 2869}},
+        {"id": "red_beret",    "label": "Red beret",        "bitmoji": {"hat": 2875}},
+        {"id": "hard_hat",     "label": "Yellow hard hat",  "bitmoji": {"hat": 2787}},
+        {"id": "blue_cap",     "label": "Blue baseball cap","bitmoji": {"hat": 2546}},
+        {"id": "crown",        "label": "Golden crown",     "bitmoji": {"hat": 2776}},
+        {"id": "green_beanie", "label": "Green beanie",     "bitmoji": {"hat": 2571}}
+      ]
+    }
+  },
+  "default_draft": {
+    "face": "oval",
+    "skin": "skin_3",
+    "hair": {"style": "short", "colour": "black"},
+    "beard": null,
+    "glasses": null,
+    "hat": null
+  }
+}
