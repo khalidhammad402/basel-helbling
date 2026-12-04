@@ -26,6 +26,55 @@ def load_case(case_id: str) -> dict:
     return next(c for c in cases if c["id"] == case_id)
 
 
+class Clock:
+    """Controllable UTC clock for tests (patched into backend.db.utcnow)."""
+
+    def __init__(self):
+        from datetime import datetime, timezone
+        self.now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, **delta):
+        from datetime import timedelta
+        self.now += timedelta(**delta)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    from backend import db
+    c = Clock()
+    monkeypatch.setattr(db, "utcnow", c)
+    return c
+
+
+@pytest.fixture
+def make_client(tmp_path, clock):
+    """Build a TestClient on a fresh database. Pass llm= to script Apertus."""
+    from fastapi.testclient import TestClient
+
+    from backend.config import Settings
+    from backend.main import create_app
+
+    clients = []
+
+    def factory(llm=None, **overrides):
+        settings = Settings(llm_base_url="http://127.0.0.1:9", llm_timeout_s=0.5,
+                            db_path=tmp_path / f"t{len(clients)}.db", min_response_s=0.0,
+                            frontend_dir=tmp_path / "no-frontend")
+        for key, value in overrides.items():
+            setattr(settings, key, value)
+        client = TestClient(create_app(settings, llm=llm))
+        client.__enter__()
+        clients.append(client)
+        return client
+
+    yield factory
+    for client in clients:
+        client.__exit__(None, None, None)
+
+
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "case(id): links a test to a confirmed acceptance case")
 
