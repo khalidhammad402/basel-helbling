@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1a47">
+  <title>Hotel Twin</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b1a47'/%3E%3Cpath d='M8 15q3-5 6 0M18 15q3-5 6 0' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M12 20q4 5 8 0z' fill='%23a9c8ff'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="face" data-screen="start">
+  <header class="bar">
+    <p class="wordmark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="1" width="15" height="15" rx="2.5"/><rect x="1" y="9" width="5" height="5" rx="1.2"/><rect x="1" y="17" width="5" height="5" rx="1.2"/><rect x="9" y="18" width="5" height="5" rx="1.2"/></svg>
+      Hotel Twin
+    </p>
+    <ol class="trail" id="trail" hidden></ol>
+    <div class="bar-end">
+      <div class="langs" id="langs" role="group" data-ta="language">
+        <button type="button" data-lang="de">DE</button>
+        <button type="button" data-lang="fr">FR</button>
+        <button type="button" data-lang="it">IT</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+      <button type="button" class="icon" id="sound" aria-pressed="true" data-ta="sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z" fill="currentColor"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="muted" d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="quiet" id="cancel" data-t="cancel" hidden></button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage" inert>
+    <section class="screen form" data-view="checkin" hidden>
+      <h1 class="sr-only" data-t="btnCheckin"></h1>
+      <div class="slot"></div>
+      <form class="step fields" data-step="code" novalidate>
+        <label class="field short"><span data-t="lblRoom"></span>
+          <input id="room" inputmode="numeric" autocomplete="off" maxlength="5" data-tip="tipRoom"></label>
+        <label class="field"><span data-t="lblCode"></span>
+          <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" data-tip="tipCode"></label>
+        <button type="submit" class="sr-only" tabindex="-1" data-t="next"></button>
+      </form>
+      <div class="step guests" data-step="guest" id="guests" hidden></div>
+      <div class="step scan-step" data-step="face" hidden>
+        <div class="scan" id="scan"><video id="cam" playsinline muted></video></div>
+        <div class="choices">
+          <button type="button" class="pill" id="useCam" data-t="btnCamera"></button>
+          <button type="button" class="pill soft" id="skipCam" data-t="btnSkip"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen form" data-view="lockout" hidden>
+      <h1 class="sr-only" data-t="btnLockout"></h1>
+      <div class="slot"></div>
+      <form class="step fields" data-step="key" novalidate>
+        <label class="field"><span data-t="lblName"></span>
+          <input id="firstName" autocomplete="off" spellcheck="false" maxlength="60" data-tip="tipName"></label>
+        <label class="field short"><span data-t="lblYear"></span>
+          <input id="birthYear" inputmode="numeric" autocomplete="off" maxlength="4" data-tip="tipYear"></label>
+        <button type="submit" class="sr-only" tabindex="-1" data-t="next"></button>
+      </form>
+    </section>
+
+    <section class="screen builder" data-view="builder" hidden>
+      <h1 class="sr-only" data-t="btnCheckin"></h1>
+      <div class="twin">
+        <div class="avbox" id="avbox">
+          <div class="tilt"><div class="idle"><div class="react">
+            <img class="av" alt="" draggable="false"><img class="av" alt="" draggable="false">
+          </div></div></div>
+          <div class="confetti" aria-hidden="true"></div>
+        </div>
+        <div class="shadow" aria-hidden="true"></div>
+        <div class="meter" id="meter" hidden>
+          <div class="stars" id="stars" role="img"></div>
+          <p class="hint" data-t="hint"></p>
+        </div>
+        <div class="tries" id="tries" role="img" hidden></div>
+        <p class="av-error" id="avError" data-t="avatarDown" hidden></p>
+      </div>
+      <div class="panel" id="panel">
+        <div class="slot"></div>
+        <div class="tabs" id="tabs" role="tablist"></div>
+        <div class="tiles" id="tiles" role="group"></div>
+        <div class="swatches" id="swatches" role="group"></div>
+        <div class="tools">
+          <button type="button" class="tool" data-act="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4.5 12H15a5 5 0 0 1 0 10h-2"/></svg><span data-t="undo"></span></button>
+          <button type="button" class="tool" data-act="redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M19.5 12H9a5 5 0 0 0 0 10h2"/></svg><span data-t="redo"></span></button>
+          <button type="button" class="tool" data-act="reset_draft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/></svg><span data-t="reset"></span></button>
+          <button type="button" class="tool" data-act="randomise" id="surprise"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle class="pip" cx="9" cy="9" r="1.2"/><circle class="pip" cx="15" cy="15" r="1.2"/><circle class="pip" cx="15" cy="9" r="1.2"/><circle class="pip" cx="9" cy="15" r="1.2"/></svg><span data-t="surprise"></span></button>
+        </div>
+      </div>
+      <div class="outcome" id="outcome" hidden>
+        <div class="slot"></div>
+        <div class="granted">
+          <p class="room-label" data-t="room"></p>
+          <p class="room-no" id="roomNo"></p>
+          <div class="cardslot" aria-hidden="true"><div class="keycard"><i></i><b></b></div></div>
+          <p class="issued" data-t="cardIssued"></p>
+        </div>
+        <p class="saved-title" data-t="savedTitle"></p>
+      </div>
+    </section>
+
+    <section class="screen form staff" data-view="staff" hidden>
+      <h1 class="sr-only" data-t="staff"></h1>
+      <div class="slot"></div>
+      <svg class="bell" viewBox="0 0 120 80" aria-hidden="true"><path d="M20 62a40 40 0 0 1 80 0z"/><rect x="10" y="62" width="100" height="10" rx="5"/><rect x="54" y="12" width="12" height="12" rx="6"/></svg>
+    </section>
+  </main>
+
+  <section class="home" id="home">
+    <h1 id="greet" data-t="greet" aria-live="polite"></h1>
+    <div class="home-actions">
+      <button type="button" class="pill light" data-go="checkin" data-t="btnCheckin"></button>
+      <button type="button" class="pill ghost" data-go="lockout" data-t="btnLockout"></button>
+    </div>
+  </section>
+
+  <footer class="dock">
+    <button type="button" class="mic" id="mic" aria-pressed="false" data-ta="mic">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <form class="type" id="typeForm">
+      <input id="typed" autocomplete="off" enterkeyhint="send" maxlength="300" data-tp="typeHint" data-ta="typeHint">
+    </form>
+    <button type="button" class="pill primary" id="primary" hidden></button>
+  </footer>
+
+  <div id="bot" data-mood="happy">
+    <div class="bot-zoom" id="botBody"><div class="bot-hop"><div class="bot-float">
+      <svg viewBox="0 0 120 140" width="120" height="140" aria-hidden="true">
+        <ellipse class="bot-shadow" cx="60" cy="137" rx="28" ry="3.5"/>
+        <g class="bot-bow"><path d="M60 119 43 110q-3 9 0 18zM60 119l17-9q3 9 0 18z"/><rect x="55" y="113.5" width="10" height="11" rx="3.5"/></g>
+        <rect class="bot-shell" x="8" y="30" width="104" height="82" rx="28"/>
+        <rect class="bot-visor" x="14" y="36" width="92" height="70" rx="22"/>
+        <g class="bot-cap" transform="rotate(-13 44 28)">
+          <path class="cap-side" d="M19 20v11q25 9 50 0V20z"/>
+          <ellipse class="cap-top" cx="44" cy="20" rx="25" ry="6.5"/>
+          <path class="cap-band" d="M19 28.5q25 9 50 0"/>
+          <path class="cap-logo" d="M44 17h5v5h-5zM40 21h2.4v2.4H40zM40 24.8h2.4v2.4H40zM44.3 25.2h2.4v2.4h-2.4z"/>
+        </g>
+        <g class="feat">
+          <g transform="translate(42 64)"><g class="eye eye-l">
+            <g class="lid"><g class="blink"><ellipse class="ball" rx="8" ry="9.5"/><circle class="pupil" r="4.2"/><circle class="glint" cx="1.5" cy="-1.8" r="1.3"/></g></g>
+            <path class="arc" d="M-9 3.5Q0-9 9 3.5"/>
+          </g></g>
+          <g transform="translate(78 64)"><g class="eye eye-r">
+            <g class="lid"><g class="blink"><ellipse class="ball" rx="8" ry="9.5"/><circle class="pupil" r="4.2"/><circle class="glint" cx="1.5" cy="-1.8" r="1.3"/></g></g>
+            <path class="arc" d="M-9 3.5Q0-9 9 3.5"/>
+          </g></g>
+          <g transform="translate(60 87)">
+            <path class="smile" d="M-8-1Q0 7 8-1"/>
+            <g class="open"><path class="lips" d="M-11-3H11C11 5 6 10 0 10S-11 5-11-3Z"/><path class="tongue" d="M-6.5 6.5C-3 3.5 3 3.5 6.5 6.5 4 9 2 10 0 10S-4 9-6.5 6.5Z"/></g>
+            <ellipse class="oh" rx="4.5" ry="5.5"/>
+          </g>
+          <g class="fx spark" transform="translate(93 47)"><path d="M0 0l4-5M3 3.5l6-1.5M-3.5-2l1-6"/></g>
+          <g class="fx dots"><circle cx="87" cy="91" r="1.9"/><circle cx="93" cy="91" r="1.9"/><circle cx="99" cy="91" r="1.9"/></g>
+          <g class="fx zz"><path d="M86 50h5l-5 6h5M94 42h7l-7 8h7"/></g>
+        </g>
+      </svg>
+    </div></div></div>
+    <div class="bot-say" id="botSay" role="status" data-side="right" data-style="lead">
+      <p class="bot-text"></p>
+      <div class="bot-chips"></div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

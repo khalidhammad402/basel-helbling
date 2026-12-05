@@ -29,6 +29,8 @@ Append a new entry for every step, with the newest entry at the bottom. Never de
 | D3 | `run.sh` is required by the spec but the dev machine is Windows. Plan: provide `run.sh` (works in Git Bash) plus a `run.ps1` twin. | PROPOSED |
 | D4 | Apertus endpoint: **Keera gateway (CSCS)** `https://gateway.keera.ch/api/v1`, key from the organisers in `.env` only (git-ignored; never commit or print it). Models: apertus-v1-5-8b, -8b-thinking, -70b, -70b-thinking. Default `apertus-v1-5-70b` (see Step 3b). | DONE (2026-12-05) |
 | D5 | Spec says "staff action" can reset a key's lockout; no staff endpoint is specified, so only `/api/admin/reset` resets it (TODO in code). | PROPOSED |
+| D6 | Face shape counts in the match (spec §3), but the six Bitmoji face shapes look almost the same, and at check-in the shape is picked by the camera or at random. A guest who does not remember it fails the lockout. The page now prints the shape name under each face tile and the mascot says the name. Options for the team: keep as is, or take the face shape out of the match in `avatar_options.json` (`in_match`). The second option changes confirmed behaviour, so the user must decide. | OPEN |
+| D7 | `bitmoji_base.scale` is 3 in `avatar_options.json`, but the Bitmoji server renders scale 3 at the scale-1 size (112 px wide). Valid sizes are 1, 2 and 4. The page sends its own `scale` (4 for the twin, 2 for the tiles). The config value is unchanged. | NOTED |
 
 ---
 
@@ -202,3 +204,66 @@ Built test-first with the test-driven-development skill. Each batch's tests were
 - The secret scanner now also detects `keera_sk_…` keys (with a self-test).
 - `.env.example` now points to the Keera gateway (no key).
 - Idea, not done: use the gateway's tool-call support with an enum JSON schema to constrain ids. Unknown whether the gateway enforces enums.
+
+### 2026-12-05 – Step 3c: how to run and check (model: Claude Opus 5.5)
+- Answered the user's question on running and checking. `src/run.ps1` was started on port 8012 as a child process and stopped again: server up, `/docs` 200. No code changed.
+
+### 2026-12-05 – Step 4: frontend (model: Claude Fable 5.2, branch `feat/frontend`, based on `feat/backend`)
+**User request:** build the frontend. References: a mock-up of the builder screen (called "very mid": make it better and minimal) and the mascot sheet (bellhop robot, six face emotions). The idle screen is the robot face with changing emotions. When the guest starts a task, the face changes without a cut into the small mascot, which then moves around the screen and guides. Mid-step addition: gamify the experience and keep the guest engaged.
+
+**Run:** unchanged. `powershell -ExecutionPolicy Bypass -File src\run.ps1` (or `bash src/run.sh`), then open http://127.0.0.1:8000/. The backend serves `src/frontend/` at `/`.
+**Checks:** `python src/checks/all.py` → all pass, **13 of 13 confirmed cases correct** (T13 is now covered). 162 tests.
+**Browser test:** `.venv/Scripts/python src/scripts/ui_smoke.py [folder]` starts a backend on a spare port with a throwaway database, drives the real page in Edge (Playwright, `pip install playwright`, no browser download) and saves 20 screenshots. It is not part of `all.py` because it needs Bitmoji, Edge and (for one step) live Apertus. Last run: all 10 assertions ok, no browser errors.
+
+**Files (all new unless noted)**
+- `src/frontend/index.html`: one page. Top bar (wordmark, progress pips, DE/FR/IT/EN, sound on/off, Cancel), four views (check-in, lockout, builder, staff), the idle overlay (greeting + two buttons), the dock (mic, text field that is always shown, main button), and the mascot as inline SVG.
+- `src/frontend/styles.css`: all styling and motion. Colours: night `#0b1a47`, blue `#1f5bff`, sky `#a9c8ff`, linen `#f2f5fa`, brass `#f0b44a`. One typeface: Bricolage Grotesque (variable, self-hosted in `src/frontend/fonts/`, SIL OFL, licence text next to it). Avatar motion follows AVATAR spec §6 (breathing, sway, shadow, pointer tilt, cross-fade, pop, happy, shake, 40-piece confetti).
+- `src/frontend/core.js`: pure logic, also run by Node in the tests: `draftToParams` (mirror of the backend's `draft_to_params`), `avatarQuery`, `applyAction` (the single path for touch and voice edits), undo/redo history, `shuffleOrder` (T13), `randomise`, `disguiseScore`, `resolveGuest`, `startIntent`.
+- `src/frontend/mascot.js`: the robot. One element is both the full-screen face and the small mascot: in face mode it is scaled up until its visor covers the screen; starting a task scales it down (900 ms), which shows the cap and bow tie and the page under it. `guide(element, place)` moves it to a perch (the speech slot, the top of a field, the mic, the twin), with a hop and a landing squash. Moods: happy, calm, wink, wow, think, sad, sleep, listen, plus a talking mouth. Eyes follow the pointer. On the idle screen the mood changes every few seconds and the robot falls asleep after 40 s without input.
+- `src/frontend/avatar.js`: the live Bitmoji preview. See "Bitmoji findings" below.
+- `src/frontend/voice.js`: Web Speech API listener (de-CH, fr-CH, it-CH, en-GB), speech output for the mascot's lines and Apertus's reply, and short Web Audio sounds (no audio files).
+- `src/frontend/faceshape.js`: one camera frame → MediaPipe Face Landmarker (`@mediapipe/tasks-vision@0.10.14` from jsDelivr, model from Google's model store) → four ratios → one of the six shapes. Thresholds are in `FACE_RULES`. The frame and landmarks are not kept. No camera, no face or a 12 s timeout → random shape.
+- `src/frontend/i18n.js`: every UI string in en, de, fr, it.
+- `src/frontend/app.js`: screens, API calls, the action dispatcher shared by buttons and voice.
+- `src/frontend/package.json`: only `"type": "module"`, so Node can import the same files in tests.
+- `src/tests/test_frontend_core.py` + `src/tests/js/core_runner.mjs`: 54 tests that run the frontend logic in Node (needs `node` on PATH; GitHub's ubuntu runner has it). Written first and seen failing. Includes the T13 case and a parity test of the Bitmoji query against the backend for 41 drafts.
+- `src/scripts/ui_smoke.py`: the browser test above.
+- `.gitattributes` (changed): `*.woff2 binary`.
+
+**Screens and flow (spec §5)**
+- `start`: the robot face, a greeting, "Create my Hotel Twin" and "I forgot my card". Tapping the face makes it react.
+- `checkin`: room + code → guest choice (skipped for one guest) → camera or skip → builder.
+- `checkin_builder` / `lockout_builder`: twin on the left; on the right one layer at a time (tabs Face, Hair, Beard, Glasses, Hat), option tiles rendered by Bitmoji on the guest's own head, colour swatches (disabled when the style is "none"; skin tone sits on the Face tab), Undo, Redo, Start again, and Surprise me (check-in only).
+- `result`: "Twin saved", or the room number with "Card issued", or "Please wait for staff".
+- Lockout: option, colour and skin order is reshuffled when the builder opens and after every failed check. A wrong twin only gets "That is not it yet. Try again."
+- Voice: the transcript goes to `/api/voice` with the current screen and draft; the returned actions run through the same dispatcher as the buttons. Apertus's reply is shown by the mascot and spoken. A clarify question shows its options as chips.
+
+**Gamification (user request)**
+- Check-in: a three-star "disguise" meter under the twin. One star per changed item (hair, beard, glasses, hat), with a sound, a mascot jump and a new line at each star. The spec's hint "Add at least two items that don't look like you" stays under the stars.
+- Lockout: three keys under the twin; one drops on each failed check. The count is local to the page, so it says nothing about the stored key. The mascot gives no feedback on single choices there.
+- Progress pips in the top bar, confetti and a jingle on save and on a match, a card that slides out of a slot, a dice roll on Surprise me.
+
+**Bitmoji findings (2026-12-05, live)**
+- The server crops every PNG to its content, so the picture size and the head's place in it change with every hat or hairstyle. Shown as is, the head would jump and shrink. `avatar.js` therefore also loads the bare head (same face and skin, nothing else), finds where that head sits in the full picture (pixel comparison on the eyes-nose-mouth area at quarter size, capped per pixel so covered areas do not decide), and positions the picture so the head never moves. Checked on all 24 single options and 14 random combinations before porting to the page.
+- `scale=3` renders at the `scale=1` size. See D7.
+
+**Decisions and interpretations**
+- The mascot and face are drawn as SVG from the user's reference sheet; the reference images are not in the repo.
+- The avatar box is not fixed at 300 px (AVATAR spec §6) but scales with the screen height (200–380 px). Structure and keyframes follow the spec.
+- Start screen by voice: the action set has no "start a flow" action, so `startIntent` matches a few words locally (card, Karte, carte, twin, einchecken …). Everything else goes to Apertus.
+- A newly added hair or beard gets the first colour (black). `randomise` without layers changes hair and gives beard, glasses and hat a 60% chance each.
+- Voice with `set_room` and `set_code` in one sentence submits the form. "next" presses the main button; "back" goes one step back; "cancel" returns to the face.
+- Option names are spoken and shown in the guest's language only for face shapes; other tiles are pictures with English `aria-label`s from `avatar_options.json`.
+- No idle timeout back to the start screen (not in the spec). The backend session still ends after 15 minutes; the page then says so and returns to the face.
+
+**Verified live (Edge, 1280×800, 1366×650, 390×844)**
+- Check-in for Priya (214 / P4R8M1), twin saved, lockout with a wrong then the right twin → room 214; unknown key → staff after 3 tries.
+- Voice through live Apertus (typed transcripts): "Parlez-vous français ?" switched the language; "room two one four, code A7 K9 Q2" filled and sent the form; "I'm Ranjith" chose the guest; "give me a red beret and no glasses" changed the twin; "Ranjith, neunzehnhundertachtundneunzig" opened the lockout builder.
+- Camera path with Chromium's fake camera: MediaPipe loaded and ran in about 5 s, found no face and fell back to a random shape.
+
+**Not verified / open**
+- Microphone input and speech output with real audio (the headless browser has neither). The code paths ran only through typed text.
+- The face-shape rules on real faces. The thresholds are first guesses.
+- D6 (face shape in the match) needs a decision.
+- Phone-size layout works but is not polished: the dock covers the lower tiles until the page is scrolled.
+- Nothing is committed yet. A pull request from `feat/frontend` would also contain the unmerged `feat/backend` commits.
