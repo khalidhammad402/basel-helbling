@@ -1,5 +1,5 @@
 import * as core from './core.js';
-import { LANGUAGES, translate } from './i18n.js';
+import { LANGUAGES, optionName, translate } from './i18n.js';
 import { createMascot } from './mascot.js';
 import { createAvatar } from './avatar.js';
 import { createListener, createSound, createSpeaker } from './voice.js';
@@ -9,7 +9,8 @@ const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-const TABS = ['face', 'hair', 'beard', 'glasses', 'hat'];
+const TABS = ['face', 'hair', 'beard', 'glasses', 'scarf', 'background'];
+const MEMO_MS = 5000;
 const TRAILS = { checkin: ['code', 'guest', 'face', 'twin', 'done'], lockout: ['key', 'twin', 'done'] };
 const VIEWS = { checkin: 'checkin', lockout: 'lockout', checkin_builder: 'builder', lockout_builder: 'builder' };
 const MOVES_ON = new Set(['cancel', 'next', 'back', 'save', 'check_twin', 'set_key', 'select_guest']);
@@ -21,19 +22,26 @@ const NONE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M
 const state = {
   lang: 'en', options: null, flow: null, screen: 'start', step: null, session: null, guests: [],
   history: null, start: null, order: null, tab: 'face', tries: TRIES, score: 0, busy: false,
-  line: null, lastText: '', tilesKey: '', tabsLang: '',
+  line: null, lastText: '', tilesKey: '', tabsKey: '', puzzle: null,
 };
 
 const sound = createSound();
 const mascot = createMascot($('#bot'));
 const speaker = createSpeaker({ onTalk: (on) => mascot.talk(on) });
-const listener = createListener({ onInterim: showHeard, onFinal: hear, onState: showListening });
+const listener = createListener({ onInterim: showHeard, onFinal: hear, onState: showListening, onBlocked: micBlocked });
 let avatar = null;
 let greetTimer = 0;
+let memoTimer = 0;
+let memoDone = null;
 
 const t = (key, vars) => translate(state.lang, key, vars);
 const atStart = () => state.screen === 'start';
 const homeSlot = () => $$('.screen:not([hidden]) .slot').find((slot) => slot.offsetParent);
+const tabs = () => state.puzzle ?? TABS;
+const tabName = (tab) => t(tab === 'hair' ? 'tab_head' : `tab_${tab}`);
+const pieces = () => (state.puzzle ? { a: tabName(state.puzzle[0]), b: tabName(state.puzzle[1]) } : {});
+const layersOf = (tab) => core.itemFields(state.options).find((field) => field[0] === tab) ?? [tab];
+const worn = (tab, draft) => layersOf(tab).find((name) => draft[name]) ?? tab;
 
 function tell(content, { mood, hold, speak = true, chips, onChip } = {}) {
   state.lastText = content;
@@ -71,6 +79,7 @@ function renderChrome() {
   const action = primaryAction();
   $('#primary').hidden = !action;
   if (action) $('#primary').textContent = t(action[0]);
+  $('#primary').disabled = false;
   const steps = TRAILS[state.flow] ?? [];
   const now = steps.indexOf(state.step);
   $('#trail').hidden = !steps.length;
@@ -111,7 +120,10 @@ function goHome() {
   clearTimeout(greetTimer);
   Object.assign(state, {
     flow: null, screen: 'start', step: null, session: null, guests: [], history: null, line: null, busy: false,
+    puzzle: null,
   });
+  avatar?.clear();
+  closeMemo();
   document.body.dataset.screen = 'start';
   $('#stage').inert = true;
   $('#cancel').hidden = true;
@@ -221,19 +233,20 @@ async function pickFace(useCamera) {
   say(found ? 'faceFound' : 'faceRandom', { shape: t(`shape_${shape}`) }, { mood: 'happy', hold: 2600 });
 }
 
-function openBuilder(screen, draft) {
+function openBuilder(screen, draft, puzzle = null) {
   const lockout = screen === 'lockout_builder';
   Object.assign(state, {
     start: draft,
     history: core.createHistory(draft),
     order: lockout ? core.shuffleOrder(state.options, state.order) : core.naturalOrder(state.options),
-    tab: 'face', tries: TRIES, score: 0, tilesKey: '',
+    puzzle, tab: puzzle?.[0] ?? 'face', tries: TRIES, score: 0, tilesKey: '',
   });
   delete $('.builder').dataset.outcome;
   $('#outcome').hidden = true;
   $('#meter').hidden = lockout;
   $('#tries').hidden = !lockout;
   $('#surprise').hidden = lockout;
+  avatar.clear();
   show(screen, 'twin');
   renderControls();
   avatar.show(draft, { quiet: true });
@@ -241,15 +254,16 @@ function openBuilder(screen, draft) {
 
 function renderTabs() {
   const host = $('#tabs');
-  if (state.tabsLang !== state.lang) {
-    state.tabsLang = state.lang;
+  const key = `${state.lang}|${tabs()}`;
+  if (state.tabsKey !== key) {
+    state.tabsKey = key;
     const ink = Object.assign(document.createElement('span'), { className: 'tab-ink' });
-    host.replaceChildren(...TABS.map((id) => {
+    host.replaceChildren(...tabs().map((id) => {
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.role = 'tab';
       tab.dataset.tab = id;
-      tab.textContent = t(`tab_${id}`);
+      tab.textContent = tabName(id);
       return tab;
     }), ink);
   }
@@ -262,22 +276,29 @@ function renderTabs() {
 function renderTiles() {
   const { tab, order, options } = state;
   const draft = state.history.current;
-  const layer = options.layers[tab];
-  const current = draft[tab]?.style ?? draft[tab] ?? null;
-  const ids = [...(layer.nullable ? [null] : []), ...order.layers[tab]];
+  const scenic = tab === 'background';
+  const option = (layer, id) => options.layers[layer].options.find((item) => item.id === id);
+  const now = draft[worn(tab, draft)] ?? null;
+  const current = now?.style ?? now;
+  const items = [...(options.layers[tab].nullable ? [[tab, null]] : []),
+    ...layersOf(tab).flatMap((layer) => order.layers[layer].map((id) => [layer, id]))];
   const host = $('#tiles');
-  const key = `${state.lang}|${tab}|${ids}`;
+  const key = `${state.lang}|${tab}|${items.map((item) => item[1])}`;
   if (key !== state.tilesKey) {
     state.tilesKey = key;
-    host.replaceChildren(...ids.map((id, i) => {
+    host.replaceChildren(...items.map(([layer, id], i) => {
       const tile = document.createElement('button');
       tile.type = 'button';
-      tile.className = 'tile';
+      tile.className = scenic ? 'tile wide' : 'tile';
       tile.dataset.id = id ?? '';
+      tile.dataset.layer = layer;
       tile.style.setProperty('--i', i);
-      tile.setAttribute('aria-label', id ? layer.options.find((option) => option.id === id).label : t('none'));
-      if (id) tile.append(Object.assign(new Image(), { alt: '' }));
-      else tile.innerHTML = NONE;
+      tile.setAttribute('aria-label', id ? optionName(state.lang, layer, id, option(layer, id).label) : t('none'));
+      if (!id) tile.innerHTML = NONE;
+      else if (tab === 'scarf') {
+        tile.append($('#avbox .scarf').cloneNode(true));
+        tile.firstChild.style.setProperty('--c', option(layer, id).hex);
+      } else tile.append(Object.assign(new Image(), { alt: '' }));
       if (tab === 'face') tile.append(Object.assign(document.createElement('span'), { textContent: t(`shape_${id}`) }));
       return tile;
     }));
@@ -286,10 +307,12 @@ function renderTiles() {
     host.classList.add('fresh');
   }
   for (const tile of host.children) {
-    const id = tile.dataset.id || null;
-    tile.setAttribute('aria-pressed', String(id === current));
-    const src = id && avatar.tileUrl(core.tileDraft(tab, id, draft, options));
-    if (src && tile.firstChild.getAttribute('src') !== src) tile.firstChild.src = src;
+    const { id, layer } = tile.dataset;
+    const picture = tile.querySelector('img');
+    tile.setAttribute('aria-pressed', String((id || null) === current));
+    if (!picture) continue;
+    const src = scenic ? option(layer, id).image : avatar.tileUrl(core.tileDraft(layer, id, draft, options));
+    if (picture.getAttribute('src') !== src) picture.src = src;
   }
 }
 
@@ -321,7 +344,8 @@ function renderControls() {
   renderSwatches();
   $('[data-act="undo"]').disabled = !state.history.canUndo;
   $('[data-act="redo"]').disabled = !state.history.canRedo;
-  const score = Math.min(core.disguiseScore(state.history.current, state.start), 3);
+  const score = Math.min(core.disguiseScore(state.history.current, state.start, state.options), core.STARS);
+  $('#primary').disabled = state.screen === 'checkin_builder' && score < core.STARS;
   const lit = (host, icon, count, label) => {
     if (!host.children.length) host.innerHTML = icon.repeat(3);
     [...host.children].forEach((mark, i) => mark.classList.toggle(host.id === 'stars' ? 'on' : 'lost', host.id === 'stars' ? i < count : i >= count));
@@ -334,11 +358,16 @@ function renderControls() {
 
 function edit(action) {
   const { history, options } = state;
+  const layer = core.actionLayer(action);
+  if (state.puzzle && layer && !state.puzzle.includes(core.fieldOf(options, layer))) {
+    say('puzzleOnly', pieces(), { mood: 'calm' });
+    return;
+  }
   if (action.type === 'undo' || action.type === 'redo') {
     if (!history[action.type]()) return;
   } else {
     const next = action.type === 'reset_draft' ? state.start
-      : action.type === 'randomise' ? core.randomise(history.current, options, action.layers)
+      : action.type === 'randomise' ? core.randomise(history.current, options, action.layers, Math.random, state.start)
         : core.applyAction(history.current, action, options);
     if (!next || same(next, history.current)) return;
     history.push(next);
@@ -353,12 +382,58 @@ function edit(action) {
   mascot.glance($('#avbox'));
   avatar.show(history.current);
   const score = renderControls();
-  if (state.screen === 'checkin_builder' && score > state.score) {
-    sound.play('star');
-    mascot.react('jump');
-    say(`d${score}`, {}, { mood: 'happy', hold: 2600 });
+  if (state.screen === 'checkin_builder' && score !== state.score) {
+    const up = score > state.score;
+    if (up) {
+      sound.play('star');
+      mascot.react('jump');
+    }
+    say(`d${score}`, {}, { mood: up ? 'happy' : 'calm', hold: 2600, speak: up });
   }
   state.score = score;
+}
+
+function describe(draft) {
+  const { layers, colours } = state.options;
+  return TABS.map((item) => {
+    const tab = worn(item, draft);
+    const value = draft[tab] ?? null;
+    const id = value?.style ?? value;
+    if (!id) return [t(`tab_${tab}`), t('none')];
+    if (tab === 'face') return [t('tab_face'), t(`shape_${id}`)];
+    const name = optionName(state.lang, tab, id, layers[tab].options.find((item) => item.id === id).label);
+    const colour = value.colour && optionName(state.lang, 'colour', value.colour, colours[value.colour].label);
+    return [t(`tab_${tab}`), colour ? `${name}, ${colour.toLowerCase()}` : name];
+  });
+}
+
+function closeMemo() {
+  clearTimeout(memoTimer);
+  if ($('#memo').hidden) return;
+  $('#memo').hidden = true;
+  $('#memoTwin').replaceChildren();
+  memoDone?.();
+}
+
+function memorise() {
+  const twin = $('#avbox').cloneNode(true);
+  twin.removeAttribute('id');
+  twin.querySelector('.confetti').remove();
+  $('#memoTwin').replaceChildren(twin);
+  $('#memoList').replaceChildren(...describe(state.history.current).map(([part, name]) => {
+    const item = document.createElement('li');
+    item.append(Object.assign(document.createElement('span'), { textContent: part }),
+      Object.assign(document.createElement('b'), { textContent: name }));
+    return item;
+  }));
+  $('#memo').hidden = false;
+  $('#memoClose').focus();
+  sound.play('star');
+  speaker.say(t('memo'), state.lang);
+  return new Promise((resolve) => {
+    memoDone = resolve;
+    memoTimer = setTimeout(closeMemo, MEMO_MS);
+  });
 }
 
 function finish(kind, room = '') {
@@ -386,11 +461,19 @@ function inspect() {
 
 async function save() {
   if (state.busy) return;
+  if (!core.canSave(state.history.current, state.start, state.options)) {
+    say('needThree', {}, { mood: 'calm' });
+    return;
+  }
   inspect();
   const reply = await call('/api/enrol/save', { session_id: state.session, avatar: state.history.current });
   if (!reply) return;
-  if (reply.ok) finish('saved');
-  else refuse(reply.error === 'already_taken' ? 'taken' : 'askStaff');
+  if (!reply.ok) {
+    refuse(reply.error === 'already_taken' ? 'taken' : 'askStaff');
+    return;
+  }
+  await memorise();
+  if (state.screen === 'checkin_builder') finish('saved');
 }
 
 async function check() {
@@ -417,8 +500,8 @@ async function submitKey() {
   if (reply.result === 'staff') return staff();
   if (!reply.session_id) return refuse(year < 1900 || year > new Date().getFullYear() ? 'badYear' : 'needKey');
   state.session = reply.session_id;
-  openBuilder('lockout_builder', state.options.default_draft);
-  return say('rebuild', {}, { mood: 'calm' });
+  openBuilder('lockout_builder', reply.puzzle?.avatar ?? state.options.default_draft, reply.puzzle?.missing ?? null);
+  return say(state.puzzle ? 'puzzle' : 'rebuild', pieces(), { mood: 'calm' });
 }
 
 function back() {
@@ -506,6 +589,11 @@ function showListening(on, heard) {
   }
 }
 
+function micBlocked() {
+  say('micBlocked', {}, { speak: false });
+  $('#typed').focus();
+}
+
 function toggleMic() {
   if (listener.active) return listener.stop();
   speaker.hush();
@@ -518,6 +606,7 @@ function wire() {
   $('#langs').addEventListener('click', (event) => setLanguage(event.target.dataset.lang));
   $('#cancel').addEventListener('click', goHome);
   $('#mic').addEventListener('click', toggleMic);
+  $('#memoClose').addEventListener('click', closeMemo);
   $('#primary').addEventListener('click', () => primaryAction()?.[1]());
   $('#useCam').addEventListener('click', () => pickFace(true));
   $('#skipCam').addEventListener('click', () => pickFace(false));
@@ -549,9 +638,9 @@ function wire() {
   $('#tiles').addEventListener('click', (event) => {
     const tile = event.target.closest('.tile');
     if (!tile) return;
-    const value = tile.dataset.id;
-    if (!value) edit({ type: 'remove', layer: state.tab });
-    else edit(state.tab === 'face' ? { type: 'set_face', value } : { type: 'set_style', layer: state.tab, value });
+    const { id: value, layer } = tile.dataset;
+    if (!value) edit({ type: 'remove', layer: worn(state.tab, state.history.current) });
+    else edit(state.tab === 'face' ? { type: 'set_face', value } : { type: 'set_style', layer, value });
   });
   $('#swatches').addEventListener('click', (event) => {
     const value = event.target.dataset.id;
@@ -572,7 +661,9 @@ function wire() {
     setTimeout(() => { if (!document.activeElement?.dataset?.tip) restoreLine(); }, 120);
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !atStart()) goHome();
+    if (event.key !== 'Escape') return;
+    if (!$('#memo').hidden) closeMemo();
+    else if (!atStart()) goHome();
   });
 }
 

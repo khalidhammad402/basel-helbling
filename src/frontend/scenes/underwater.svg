@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#63dbe6"/><stop offset="1" stop-color="#075785"/></linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#sea)"/>
+  <path d="M60 0h50L40 400h-90zM190 0h40l-40 400h-70zM300 0h50l10 400h-80z" fill="#fff" opacity=".1"/>
+  <path d="M0 352q120-30 230 0t170-12v60H0z" fill="#ecd397"/>
+  <path d="M0 380q160-20 400-6v26H0z" fill="#dcbd78"/>
+  <g fill="none" stroke-linecap="round" stroke-width="11">
+    <path d="M34 372q-22-36 4-70t-2-76" stroke="#1f9e6e"/>
+    <path d="M66 376q20-30-2-60t6-58" stroke="#2bb884"/>
+    <path d="M12 380q-8-24 6-46" stroke="#178a5e"/>
+  </g>
+  <g fill="none" stroke="#ff7a9a" stroke-linecap="round" stroke-width="13" transform="translate(-34 0)">
+    <path d="M340 366v-64M340 338q-24-8-26-36M340 326q24-8 28-38M340 302q-8-18 4-36"/>
+  </g>
+  <g fill="none" stroke="#ffb3c4" stroke-linecap="round" stroke-width="9" transform="translate(-34 0)">
+    <path d="M376 372v-34M376 356q-12-4-14-18"/>
+  </g>
+  <g>
+    <path d="M52 96l-26-18v36z" fill="#ff8a2a"/>
+    <ellipse cx="78" cy="96" rx="30" ry="18" fill="#ffa53b"/>
+    <path d="M70 79v34M86 80v32" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="96" cy="92" r="4" fill="#0b2a47"/>
+  </g>
+  <g>
+    <path d="M356 150l22-14v28z" fill="#e2b400"/>
+    <ellipse cx="334" cy="150" rx="26" ry="15" fill="#ffd84d"/>
+    <circle cx="320" cy="147" r="3.5" fill="#0b2a47"/>
+  </g>
+  <g fill="#bff3ff" transform="translate(-44 34)">
+    <path d="M300 60l-12-8v16zM316 62a10 6 0 1 1 0-.1zM344 42l-12-8v16zM360 44a10 6 0 1 1 0-.1z" opacity=".9"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="3" opacity=".75">
+    <circle cx="132" cy="60" r="9"/><circle cx="150" cy="30" r="5"/><circle cx="24" cy="170" r="7"/><circle cx="372" cy="232" r="8"/>
+    <circle cx="384" cy="204" r="4"/><circle cx="252" cy="36" r="6"/><circle cx="40" cy="30" r="4"/>
+  </g>
+</svg>

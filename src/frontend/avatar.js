@@ -56,6 +56,8 @@ export function createAvatar(box, { options, onStatus }) {
   const react = box.querySelector('.react');
   const layers = [...box.querySelectorAll('.av')];
   const confetti = box.querySelector('.confetti');
+  const scene = box.querySelector('.scene');
+  const scarf = box.querySelector('.scarf');
   const heads = new Map();
   let front = 0;
   let request = 0;
@@ -87,8 +89,27 @@ export function createAvatar(box, { options, onStatus }) {
     react.classList.add(name);
   }
 
+  function dress(draft) {
+    const picked = options.layers.background?.options.find((option) => option.id === draft.background);
+    const worn = options.layers.scarf?.options.find((option) => option.id === draft.scarf);
+    scene.classList.toggle('on', Boolean(picked));
+    scene.style.backgroundImage = picked ? `url("${picked.image}")` : 'none';
+    scarf.classList.toggle('on', Boolean(worn));
+    if (worn) scarf.style.setProperty('--c', worn.hex);
+  }
+
+  function clear() {
+    request += 1;
+    for (const layer of layers) {
+      layer.classList.remove('on');
+      layer.removeAttribute('src');
+    }
+    dress({});
+  }
+
   async function show(draft, { quiet = false } = {}) {
     const mine = ++request;
+    dress(draft);
     try {
       const [image, head] = await Promise.all([loadImage(url(draft)), bareHead(draft)]);
       if (mine !== request) return;
@@ -131,5 +152,5 @@ export function createAvatar(box, { options, onStatus }) {
   });
   box.addEventListener('pointerleave', () => { tilt.style.transform = ''; });
 
-  return { show, celebrate, shake: () => play('shake'), tileUrl: (draft) => `/avatar?${avatarQuery(draft, options, 2)}` };
+  return { show, clear, celebrate, shake: () => play('shake'), tileUrl: (draft) => `/avatar?${avatarQuery(draft, options, 2)}` };
 }

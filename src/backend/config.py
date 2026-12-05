@@ -42,6 +42,12 @@ class Settings:
     min_response_s: float = 0.35
     confidence_apply: float = 0.85
     confidence_clarify: float = 0.5
+    lockout_mode: str = "puzzle"
+    admin_stay_days: int = 3
+    elevenlabs_api_key: str = field(default="", repr=False)
+    elevenlabs_voices: dict = field(default_factory=dict)
+    elevenlabs_model: str = "eleven_flash_v2_5"
+    tts_timeout_s: float = 15.0
 
     @classmethod
     def load(cls, env_file: Path | None = None, **overrides) -> "Settings":
@@ -50,6 +56,9 @@ class Settings:
             llm_name=env.get("LLM_NAME", ""),
             llm_base_url=env.get("LLM_BASE_URL", "").rstrip("/"),
             llm_api_key=env.get("LLM_API_KEY", ""),
+            elevenlabs_api_key=env.get("ELEVENLABS_API_KEY", ""),
+            elevenlabs_voices={lang: env[f"ELEVENLABS_VOICE_{lang.upper()}"] for lang in ("de", "fr", "it", "en")
+                               if env.get(f"ELEVENLABS_VOICE_{lang.upper()}")},
         )
         if env.get("HOTELTWIN_DB"):
             s.db_path = Path(env["HOTELTWIN_DB"])

@@ -1,7 +1,7 @@
 """Shared request helpers for API tests (seed data: src/backend/seed.json)."""
 from __future__ import annotations
 
-CODES = {"214a": "A7K9Q2", "214b": "P4R8M1", "305": "J3M8X4", "112": "L5T2W7", "401": "Z9Y8X7"}
+CODES = {"214a": "RANJ1998", "214b": "PRIY2000", "305": "JURG1985", "112": "LI1990", "401": "MART1979"}
 
 TWIN_RANJITH = {"face": "round", "skin": "skin_4", "hair": {"style": "mohawk", "colour": "blue"},
                 "beard": {"style": "handlebar", "colour": "black"}, "glasses": "heart_shades",

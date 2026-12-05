@@ -19,6 +19,16 @@ const special = {
     });
   },
   classifyRatios,
+  surpriseRun(start, presses) {
+    const runs = [];
+    let draft = start;
+    for (let i = 0; i < presses; i += 1) {
+      const next = core.randomise(draft, options, undefined, Math.random, start);
+      runs.push({ stars: core.disguiseScore(next, start, options), same: JSON.stringify(next) === JSON.stringify(draft), draft: next });
+      draft = next;
+    }
+    return runs;
+  },
 };
 
 const results = calls.map(([name, ...args]) => {

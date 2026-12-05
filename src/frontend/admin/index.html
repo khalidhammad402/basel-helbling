@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1a47">
+  <title>Hotel Twin front desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b1a47'/%3E%3Cpath d='M8 15q3-5 6 0M18 15q3-5 6 0' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M12 20q4 5 8 0z' fill='%23a9c8ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="top">
+    <p class="wordmark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="1" width="15" height="15" rx="2.5"/><rect x="1" y="9" width="5" height="5" rx="1.2"/><rect x="1" y="17" width="5" height="5" rx="1.2"/><rect x="9" y="18" width="5" height="5" rx="1.2"/></svg>
+      Hotel Twin <span>front desk</span>
+    </p>
+    <a href="/">Open the kiosk</a>
+  </header>
+
+  <main>
+    <section class="people" aria-labelledby="peopleTitle">
+      <div class="head">
+        <h1 id="peopleTitle">People</h1>
+        <p id="summary" aria-live="polite"></p>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Room</th><th>Name</th><th>Born</th><th>Stay</th><th>Check-in code</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="note" id="empty" hidden>Nobody is on the list yet. Add the first person with the form.</p>
+      <p class="note" id="down" role="alert" hidden>The hotel system is not answering. Trying again.</p>
+    </section>
+
+    <form class="card" id="form" novalidate>
+      <h2 id="formTitle">Add a person</h2>
+      <label>Room<input name="room" inputmode="numeric" maxlength="5" autocomplete="off" required></label>
+      <label>First name<input name="first_name" maxlength="60" autocomplete="off" required></label>
+      <label>Last name<input name="last_name" maxlength="60" autocomplete="off" required></label>
+      <label>Date of birth<input name="birth_date" type="date" required></label>
+      <p class="hint">The check-in code is made from the first 4 letters of the first name and the birth year.</p>
+      <p class="error" id="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="btn" id="submit">Add person</button>
+        <button type="button" class="btn quiet" id="cancelEdit" hidden>Cancel</button>
+      </div>
+    </form>
+  </main>
+
+  <footer>
+    <button type="button" class="btn quiet" id="resetAll">Reset demo data</button>
+    <p>Demo page without a login. A saved twin is never shown here.</p>
+  </footer>
+
+  <dialog id="ask" aria-labelledby="askText">
+    <form method="dialog">
+      <p id="askText"></p>
+      <div class="actions">
+        <button class="btn" value="yes">Yes, do it</button>
+        <button class="btn quiet" value="no">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

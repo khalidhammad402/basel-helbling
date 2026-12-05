@@ -53,6 +53,7 @@ def draft_to_params(draft: dict, options: dict) -> dict[str, int]:
     """Map an avatar draft (public option ids, see avatar_options.json) to Bitmoji URL params.
 
     Starts from options["bitmoji_base"]; unknown ids raise KeyError (callers validate first).
+    A layer the page draws itself (the background scene) adds no parameter.
     """
     params: dict[str, int] = dict(options.get("bitmoji_base", BASE_PARAMS))
     layers, colours = options["layers"], options["colours"]
@@ -65,7 +66,7 @@ def draft_to_params(draft: dict, options: dict) -> dict[str, int]:
                 continue
             value = layer.get("default", layer["options"][0]["id"])
         style = value["style"] if isinstance(value, dict) else value
-        params.update(by_id[style]["bitmoji"])
+        params.update(by_id[style].get("bitmoji", {}))
         if layer.get("has_colour") and isinstance(value, dict) and value.get("colour"):
             params[layer["colour_param"]] = colours[value["colour"]][layer["colour_param"]]
     params["rotation"] = 0

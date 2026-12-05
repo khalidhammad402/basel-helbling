@@ -76,8 +76,8 @@
       ]
     },
     "hat": {
-      "label": "Hat", "in_match": true, "nullable": true, "has_colour": false,
-      "_note": "Bitmoji has no hat colour parameter, so each option is a fixed shape + colour.",
+      "label": "Hat", "in_match": true, "nullable": true, "has_colour": false, "field": "hair",
+      "_note": "Bitmoji has no hat colour parameter, so each option is a fixed shape + colour. `field` (user decision 2026-12-05): a hat hides the hair, so hat and hair are one item for the guest; the page lets a guest wear one or the other.",
       "none_bitmoji": {"hat": -1},
       "options": [
         {"id": "cowboy_hat",   "label": "Brown cowboy hat", "bitmoji": {"hat": 2869}},
@@ -87,6 +87,30 @@
         {"id": "crown",        "label": "Golden crown",     "bitmoji": {"hat": 2776}},
         {"id": "green_beanie", "label": "Green beanie",     "bitmoji": {"hat": 2571}}
       ]
+    },
+    "scarf": {
+      "label": "Scarf", "in_match": true, "nullable": true, "has_colour": false,
+      "_note": "Drawn by the page under the chin (user decision 2026-12-05); `hex` is its colour. No Bitmoji parameter.",
+      "options": [
+        {"id": "red_scarf",    "label": "Red scarf",    "hex": "#d93a45"},
+        {"id": "yellow_scarf", "label": "Yellow scarf", "hex": "#f2b61f"},
+        {"id": "green_scarf",  "label": "Green scarf",  "hex": "#27a567"},
+        {"id": "blue_scarf",   "label": "Blue scarf",   "hex": "#2c6bed"},
+        {"id": "purple_scarf", "label": "Purple scarf", "hex": "#8a4fd3"},
+        {"id": "pink_scarf",   "label": "Pink scarf",   "hex": "#f277b0"}
+      ]
+    },
+    "background": {
+      "label": "Background scene", "in_match": true, "nullable": true, "has_colour": false,
+      "_note": "Drawn by the page behind the twin (user decision 2026-12-05); `image` is a file in src/frontend/. No Bitmoji parameter.",
+      "options": [
+        {"id": "alps",       "label": "Swiss Alps",    "image": "scenes/alps.svg"},
+        {"id": "beach",      "label": "Beach",         "image": "scenes/beach.svg"},
+        {"id": "city_night", "label": "City at night", "image": "scenes/city_night.svg"},
+        {"id": "desert",     "label": "Desert",        "image": "scenes/desert.svg"},
+        {"id": "space",      "label": "Outer space",   "image": "scenes/space.svg"},
+        {"id": "underwater", "label": "Under the sea", "image": "scenes/underwater.svg"}
+      ]
     }
   },
   "default_draft": {
@@ -95,6 +119,8 @@
     "hair": {"style": "short", "colour": "black"},
     "beard": null,
     "glasses": null,
-    "hat": null
+    "hat": null,
+    "scarf": null,
+    "background": null
   }
 }

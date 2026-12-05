@@ -38,7 +38,8 @@
         <label class="field short"><span data-t="lblRoom"></span>
           <input id="room" inputmode="numeric" autocomplete="off" maxlength="5" data-tip="tipRoom"></label>
         <label class="field"><span data-t="lblCode"></span>
-          <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" data-tip="tipCode"></label>
+          <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="RANJ1998" data-tip="tipCode">
+          <small class="help" data-t="codeHelp"></small></label>
         <button type="submit" class="sr-only" tabindex="-1" data-t="next"></button>
       </form>
       <div class="step guests" data-step="guest" id="guests" hidden></div>
@@ -67,8 +68,10 @@
       <h1 class="sr-only" data-t="btnCheckin"></h1>
       <div class="twin">
         <div class="avbox" id="avbox">
+          <div class="scene" aria-hidden="true"></div>
           <div class="tilt"><div class="idle"><div class="react">
             <img class="av" alt="" draggable="false"><img class="av" alt="" draggable="false">
+            <svg class="scarf" viewBox="0 0 200 84" aria-hidden="true"><path class="tail" d="M56 42 48 78q13 6 26 1l6-36z"/><path class="tail" d="M80 44l9 38q13 1 22-7L99 42z"/><path class="wrap" d="M10 6q90 40 180 0 8 16-4 28-86 42-172 0Q2 22 10 6z"/><path class="fold" d="M20 26q80 34 160 0"/><path class="wrap" d="M58 34q15-8 32 0 6 13-2 24-15 7-28 0-8-11-2-24z"/><path class="fold" d="M64 40q10-4 20 0"/></svg>
           </div></div></div>
           <div class="confetti" aria-hidden="true"></div>
         </div>
@@ -128,6 +131,16 @@
     </form>
     <button type="button" class="pill primary" id="primary" hidden></button>
   </footer>
+
+  <div class="memo" id="memo" role="dialog" aria-modal="true" aria-labelledby="memoTitle" hidden>
+    <button type="button" class="memo-close" id="memoClose" data-ta="close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <p class="memo-title" id="memoTitle" data-t="memo"></p>
+    <div class="memo-twin" id="memoTwin"></div>
+    <ul class="memo-list" id="memoList"></ul>
+    <div class="memo-clock" aria-hidden="true"><i></i></div>
+  </div>
 
   <div id="bot" data-mood="happy">
     <div class="bot-zoom" id="botBody"><div class="bot-hop"><div class="bot-float">

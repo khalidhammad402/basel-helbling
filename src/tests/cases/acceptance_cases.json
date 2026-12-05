@@ -97,6 +97,62 @@
       "input": {"attempts": 2},
       "expected": {"order_differs": true, "option_sets_identical": true},
       "confirmedBy": "Build spec §13 T13 and §3.4"
+    },
+    {
+      "id": "T14",
+      "name": "Check-in code is the first 4 letters of the first name plus the birth year",
+      "input": {"room": "214", "first_name": "Ranjith", "birth_year": 1998, "typed_code": "ranj 1998", "old_random_code": "A7K9Q2"},
+      "expected": {"guests": ["Ranjith G."], "old_random_code": {"error": "ask_staff"}},
+      "confirmedBy": "User decision 2026-12-05, change 3"
+    },
+    {
+      "id": "T15",
+      "name": "Puzzle lockout shows the saved twin with two pieces missing",
+      "input": {"room": "214", "first_name": "Ranjith", "birth_year": 1998, "unknown_first_name": "Nobody", "unknown_birth_year": 1970},
+      "expected": {"missing_count": 2, "shown_pieces_equal_saved": true, "missing_pieces_are_blank": true, "unknown_key_gets_a_puzzle_too": true, "filled_in_result": {"result": "granted", "room": "214"}},
+      "confirmedBy": "User decision 2026-12-05, change 8"
+    },
+    {
+      "id": "T16",
+      "name": "The background scene counts in the match",
+      "input": {"saved": {"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": null, "glasses": null, "hat": null, "background": "alps"}, "rebuilt": [{"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": null, "glasses": null, "hat": null, "background": "alps"}, {"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": null, "glasses": null, "hat": null, "background": "beach"}, {"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": null, "glasses": null, "hat": null}]},
+      "expected": {"match": [true, false, false]},
+      "confirmedBy": "User decision 2026-12-05, change 6"
+    },
+    {
+      "id": "T17",
+      "name": "Surprise me always gives three stars",
+      "input": {"presses": 200},
+      "expected": {"lowest_stars": 3, "same_as_before": 0},
+      "confirmedBy": "User decision 2026-12-05, change 5"
+    },
+    {
+      "id": "T19",
+      "name": "A person added on the admin page is expected and can then check in",
+      "input": {"room": "118", "first_name": "Noémie", "last_name": "Favre", "birth_date": "1994-07-21"},
+      "expected": {"code": "NOEM1994", "status_before": "expected", "enrol": {"ok": true}, "status_after": "registered"},
+      "confirmedBy": "User decision 2026-12-05, change 4"
+    },
+    {
+      "id": "T20",
+      "name": "A twin can be saved only with three changed items",
+      "input": {"changes": [{}, {"face": "round", "skin": "skin_1"}, {"glasses": "black_round", "scarf": "red_scarf"}, {"glasses": "black_round", "scarf": "red_scarf", "background": "alps"}]},
+      "expected": {"can_save": [false, false, false, true]},
+      "confirmedBy": "User decision 2026-12-05, second round, change 2"
+    },
+    {
+      "id": "T21",
+      "name": "Hair and hat are one item: a hat replaces the hair and counts once",
+      "input": {"actions": [{"type": "set_style", "layer": "hat", "value": "crown"}, {"type": "set_style", "layer": "hair", "value": "afro"}]},
+      "expected": {"after_hat": {"hair": null, "hat": "crown"}, "stars_after_hat": 1, "after_hair": {"hair": {"style": "afro", "colour": "black"}, "hat": null}, "stars_after_hair": 1},
+      "confirmedBy": "User decision 2026-12-05, second round, change 3"
+    },
+    {
+      "id": "T22",
+      "name": "The scarf counts in the match",
+      "input": {"saved": {"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": null, "glasses": null, "hat": null, "scarf": "red_scarf"}, "rebuilt": [{"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": null, "glasses": null, "hat": null, "scarf": "red_scarf"}, {"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": null, "glasses": null, "hat": null, "scarf": "blue_scarf"}, {"face": "oval", "skin": "skin_3", "hair": {"style": "short", "colour": "black"}, "beard": null, "glasses": null, "hat": null}]},
+      "expected": {"match": [true, false, false]},
+      "confirmedBy": "User decision 2026-12-05, second round, change 4"
     }
   ]
 }

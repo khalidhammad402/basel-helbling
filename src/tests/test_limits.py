@@ -81,7 +81,7 @@ def test_locked_key_stays_locked_until_admin_reset(make_client):
 
 
 def test_lockout_start_always_returns_a_session_for_unknown_keys(make_client):
-    client = make_client()
+    client = make_client(lockout_mode="full")
     known, unknown = lockout_start(client, "Ranjith", 1998), lockout_start(client, "Nobody", 1970)
     assert set(known) == set(unknown) == {"session_id"}
 

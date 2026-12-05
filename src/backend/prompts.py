@@ -16,9 +16,9 @@ LANGUAGES = ("de", "fr", "it", "en")
 ACTIONS: dict[str, tuple[frozenset, str, str]] = {
     "set_face": (BUILDERS, '{"type":"set_face","value":<face id>}', "Make my face rounder"),
     "set_skin": (BUILDERS, '{"type":"set_skin","value":<skin id>|"lighter"|"darker"}', "A bit darker skin"),
-    "set_style": (BUILDERS, '{"type":"set_style","layer":<hair|beard|glasses|hat>,"value":<option id>}', "Give me a mohawk"),
+    "set_style": (BUILDERS, '{"type":"set_style","layer":<hair|beard|glasses|hat|scarf|background>,"value":<option id>}', "Give me a mohawk"),
     "set_colour": (BUILDERS, '{"type":"set_colour","layer":<hair|beard>,"value":<colour id>}', "Blue hair"),
-    "remove": (BUILDERS, '{"type":"remove","layer":<hair|beard|glasses|hat>}', "No beard"),
+    "remove": (BUILDERS, '{"type":"remove","layer":<hair|beard|glasses|hat|scarf|background>}', "No beard"),
     "undo": (BUILDERS, '{"type":"undo"}', "Undo that"),
     "redo": (BUILDERS, '{"type":"redo"}', "Redo"),
     "reset_draft": (BUILDERS, '{"type":"reset_draft"}', "Start again"),
@@ -32,7 +32,7 @@ ACTIONS: dict[str, tuple[frozenset, str, str]] = {
     "help": (SCREENS, '{"type":"help"}', "What can I change?"),
     "set_language": (SCREENS, '{"type":"set_language","value":<de|fr|it|en>}', "Parlez-vous français?"),
     "set_room": (frozenset({"checkin"}), '{"type":"set_room","value":"<digits>"}', "Room two-one-four"),
-    "set_code": (frozenset({"checkin"}), '{"type":"set_code","value":"<letters and digits>"}', "Code A7 K9 Q2"),
+    "set_code": (frozenset({"checkin"}), '{"type":"set_code","value":"<letters and digits>"}', "My code is R A N J 1998"),
     "select_guest": (frozenset({"checkin"}), '{"type":"select_guest","index":<0-based int>} or {"type":"select_guest","name":"<first name>"}', "I'm Priya"),
     "set_key": (frozenset({"lockout"}), '{"type":"set_key","first_name":"<name>","birth_year":<4-digit int>}', "Ranjith, neunzehnhundertachtundneunzig"),
 }
@@ -79,13 +79,17 @@ Option ids (use ids exactly as written; never invent new ones):
 Rules:
 - Answer with ONE JSON object only, no other text: {RESPONSE_FORMAT}
 - Use only the action types listed above; there are no others. Choosing hair, a beard,
-  glasses or a hat is always set_style with that layer, e.g. {{"type":"set_style","layer":"glasses","value":"<glasses id>"}}.
+  glasses, a hat, a scarf or a background scene is always set_style with that layer, e.g. {{"type":"set_style","layer":"glasses","value":"<glasses id>"}}.
 - One utterance can contain several actions, e.g. "round face, blue hair, no hat" gives 3 actions.
 - "<colour> <hair|beard>" is set_colour; a hat or glasses colour is part of the option id
   (e.g. "blue cap" is set_style hat blue_cap).
+- A hat replaces the hair and a hairstyle replaces the hat; the screen does that itself, so
+  send only the one action the guest asked for.
 - If the guest asks for an item or colour that is not in the option ids, do NOT substitute
   something else and do NOT change other layers: return no action for it.
 - Convert spoken numbers in any language to digits: rooms, codes and 4-digit birth years.
+- The check-in code is the first 4 letters of the guest's first name followed by the birth
+  year, e.g. "Ranjith, born 1998" is set_code RANJ1998.
 - If the request does not fit an allowed action or an option id, return no actions and say so
   briefly in "reply".
 - If you are unsure, return no actions, a "clarify" question with up to 3 option ids, and a

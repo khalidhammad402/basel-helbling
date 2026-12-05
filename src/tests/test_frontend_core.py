@@ -20,7 +20,7 @@ from tests.conftest import load_case
 OPTIONS = public_options(load_options())
 RUNNER = Path(__file__).resolve().parent / "js" / "core_runner.mjs"
 START = OPTIONS["default_draft"]
-SELECTORS = ("face", "skin", "hair", "beard", "glasses", "hat")
+SELECTORS = ("face", "skin", "hair", "beard", "glasses", "hat", "scarf", "background")
 
 
 def js(*calls):
@@ -41,7 +41,7 @@ def random_draft(rng: random.Random) -> dict:
     layers = OPTIONS["layers"]
     draft = {"face": rng.choice(layers["face"]["options"])["id"],
              "skin": rng.choice(layers["skin"]["options"])["id"]}
-    for name in ("hair", "beard", "glasses", "hat"):
+    for name in ("hair", "beard", "glasses", "hat", "scarf", "background"):
         if rng.random() < 0.3:
             draft[name] = None
             continue
@@ -79,9 +79,11 @@ def test_bare_draft_keeps_only_face_and_skin():
     ({"type": "set_style", "layer": "hair", "value": "mohawk"}, {"hair": {"style": "mohawk", "colour": "black"}}),
     ({"type": "set_colour", "layer": "hair", "value": "blue"}, {"hair": {"style": "short", "colour": "blue"}}),
     ({"type": "set_style", "layer": "beard", "value": "full"}, {"beard": {"style": "full", "colour": "black"}}),
-    ({"type": "set_style", "layer": "hat", "value": "blue_cap"}, {"hat": "blue_cap"}),
+    ({"type": "set_style", "layer": "hat", "value": "blue_cap"}, {"hat": "blue_cap", "hair": None}),
+    ({"type": "set_style", "layer": "scarf", "value": "blue_scarf"}, {"scarf": "blue_scarf"}),
     ({"type": "set_style", "layer": "glasses", "value": "heart_shades"}, {"glasses": "heart_shades"}),
     ({"type": "remove", "layer": "hair"}, {"hair": None}),
+    ({"type": "set_style", "layer": "background", "value": "space"}, {"background": "space"}),
 ])
 def test_action_changes_the_draft(action, expected):
     assert one("applyAction", START, action, "$options") == {**START, **expected}
@@ -97,10 +99,39 @@ def test_action_changes_the_draft(action, expected):
     {"type": "set_colour", "layer": "hair", "value": "purple"},
     {"type": "remove", "layer": "face"},
     {"type": "remove", "layer": "hat"},
+    {"type": "set_style", "layer": "background", "value": "moon_base"},
+    {"type": "set_colour", "layer": "background", "value": "blue"},
+    {"type": "remove", "layer": "background"},
     {"type": "save"},
 ])
 def test_action_without_effect_returns_nothing(action):
     assert one("applyAction", START, action, "$options") is None
+
+
+@pytest.mark.case("T21")
+def test_hat_replaces_hair_and_counts_as_one_item():
+    case = load_case("T21")
+    expected = case["expected"]
+    put_hat, put_hair = case["input"]["actions"]
+    hatted = one("applyAction", START, put_hat, "$options")
+    haired = one("applyAction", hatted, put_hair, "$options")
+    assert {k: hatted[k] for k in ("hair", "hat")} == expected["after_hat"]
+    assert {k: haired[k] for k in ("hair", "hat")} == expected["after_hair"]
+    stars = js(["disguiseScore", hatted, START, "$options"], ["disguiseScore", haired, START, "$options"])
+    assert stars == [expected["stars_after_hat"], expected["stars_after_hair"]]
+
+
+@pytest.mark.case("T20")
+def test_twin_can_be_saved_only_with_three_items():
+    case = load_case("T20")
+    got = js(*[["canSave", {**START, **changes}, START, "$options"] for changes in case["input"]["changes"]])
+    assert got == case["expected"]["can_save"]
+
+
+def test_items_are_fields_and_hat_belongs_to_hair():
+    assert one("itemFields", "$options") == [["hair", "hat"], ["beard"], ["glasses"], ["scarf"], ["background"]]
+    assert js(["fieldOf", "$options", "hat"], ["fieldOf", "$options", "scarf"], ["fieldOf", "$options", "face"]) == \
+        ["hair", "scarf", "face"]
 
 
 def test_skin_steps_stop_at_both_ends():
@@ -142,22 +173,57 @@ def test_natural_order_follows_the_option_file():
 
 def test_randomise_gives_a_valid_draft_and_respects_layers():
     from backend.options import validate_avatar
-    full, hat_only = js(["randomise", START, "$options"], ["randomise", START, "$options", ["hat"]])
+    full, hat_only, beard_only = js(["randomise", START, "$options"], ["randomise", START, "$options", ["hat"]],
+                                    ["randomise", START, "$options", ["beard"]])
     assert validate_avatar(full, OPTIONS) == full
-    assert {k: v for k, v in hat_only.items() if k != "hat"} == {k: v for k, v in START.items() if k != "hat"}
-    assert hat_only["hat"] is not None
+    assert hat_only == {**START, "hat": hat_only["hat"], "hair": None} and hat_only["hat"] is not None
+    assert beard_only == {**START, "beard": beard_only["beard"]} and beard_only["beard"] is not None
+
+
+@pytest.mark.case("T17")
+def test_surprise_always_gives_three_stars_and_a_new_twin():
+    from backend.options import validate_avatar
+    case = load_case("T17")
+    runs = one("surpriseRun", START, case["input"]["presses"])
+    assert min(run["stars"] for run in runs) >= case["expected"]["lowest_stars"]
+    assert sum(run["same"] for run in runs) == case["expected"]["same_as_before"]
+    assert all(validate_avatar(run["draft"], OPTIONS) == run["draft"] for run in runs)
+    assert all(run["draft"]["hair"] is None or run["draft"]["hat"] is None for run in runs)
+    assert any(run["draft"]["hat"] for run in runs) and any(run["draft"]["hair"] for run in runs)
+    assert len({json.dumps(run["draft"], sort_keys=True) for run in runs}) > len(runs) // 2
+
+
+def test_surprise_reaches_three_stars_from_a_twin_that_already_has_items():
+    start = {**START, "hat": "crown", "hair": None, "glasses": "black_round", "background": "alps",
+             "beard": {"style": "full", "colour": "red"}}
+    assert min(run["stars"] for run in one("surpriseRun", start, 100)) >= 3
+
+
+@pytest.mark.parametrize("action,layer", [
+    ({"type": "set_face", "value": "round"}, "face"),
+    ({"type": "set_skin", "value": "darker"}, "skin"),
+    ({"type": "set_style", "layer": "hat", "value": "crown"}, "hat"),
+    ({"type": "set_colour", "layer": "hair", "value": "blue"}, "hair"),
+    ({"type": "remove", "layer": "background"}, "background"),
+    ({"type": "undo"}, None),
+])
+def test_action_names_the_layer_it_changes(action, layer):
+    assert one("actionLayer", action) == layer
 
 
 @pytest.mark.parametrize("changes,score", [
     ({}, 0),
     ({"face": "round", "skin": "skin_1"}, 0),
     ({"hat": "crown"}, 1),
-    ({"hat": "crown", "hair": {"style": "short", "colour": "blue"}}, 2),
-    ({"hat": "crown", "hair": None, "glasses": "black_round"}, 3),
-    ({"hat": "crown", "hair": None, "glasses": "black_round", "beard": {"style": "full", "colour": "red"}}, 4),
+    ({"hat": "crown", "hair": None}, 1),
+    ({"hat": "crown", "hair": None, "glasses": "black_round"}, 2),
+    ({"hat": "crown", "hair": None, "glasses": "black_round", "beard": {"style": "full", "colour": "red"}}, 3),
+    ({"background": "alps"}, 1),
+    ({"scarf": "pink_scarf"}, 1),
+    ({"background": "alps", "scarf": "pink_scarf", "hat": "crown", "hair": None, "glasses": "black_round"}, 4),
 ])
 def test_disguise_score_counts_changed_items(changes, score):
-    assert one("disguiseScore", {**START, **changes}, START) == score
+    assert one("disguiseScore", {**START, **changes}, START, "$options") == score
 
 
 @pytest.mark.parametrize("action,index", [

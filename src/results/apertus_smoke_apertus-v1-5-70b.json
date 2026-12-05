@@ -34,7 +34,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.58
+   "seconds": 2.02
   },
   {
    "screen": "checkin_builder",
@@ -47,7 +47,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 0.78
+   "seconds": 1.12
   },
   {
    "screen": "checkin_builder",
@@ -82,7 +82,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.25
+   "seconds": 1.76
   },
   {
    "screen": "checkin_builder",
@@ -123,7 +123,7 @@
     "clarify": null
    },
    "ok": false,
-   "seconds": 2.69
+   "seconds": 1.94
   },
   {
    "screen": "checkin_builder",
@@ -158,7 +158,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.66
+   "seconds": 2.34
   },
   {
    "screen": "checkin_builder",
@@ -179,7 +179,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 0.76
+   "seconds": 0.82
   },
   {
    "screen": "checkin_builder",
@@ -200,7 +200,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.36
+   "seconds": 0.71
   },
   {
    "screen": "lockout_builder",
@@ -234,7 +234,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.23
+   "seconds": 1.07
   },
   {
    "screen": "checkin",
@@ -257,7 +257,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.99
+   "seconds": 2.39
   },
   {
    "screen": "checkin",
@@ -280,7 +280,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.48
+   "seconds": 1.06
   },
   {
    "screen": "lockout",
@@ -305,7 +305,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 3.31
+   "seconds": 2.11
   },
   {
    "screen": "lockout",
@@ -326,11 +326,11 @@
       "birth_year": 1985
      }
     ],
-    "reply": "Votre clé est enregistrée pour Jürg, né en 1985.",
+    "reply": "Votre clé est configurée pour Jürg, né en 1985.",
     "clarify": null
    },
    "ok": true,
-   "seconds": 2.64
+   "seconds": 1.56
   },
   {
    "screen": "start",
@@ -353,7 +353,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.22
+   "seconds": 1.58
   },
   {
    "screen": "checkin_builder",
@@ -366,7 +366,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.78
+   "seconds": 1.53
   },
   {
    "screen": "lockout_builder",
@@ -379,7 +379,7 @@
     "clarify": null
    },
    "ok": true,
-   "seconds": 1.8
+   "seconds": 0.93
   }
  ]
 }

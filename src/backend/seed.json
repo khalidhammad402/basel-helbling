@@ -1,28 +1,24 @@
 {
-  "_about": "Mock booking system seed (spec §9). Dates are offsets in days from the seeding time, so the demo bookings are always current. Enrolment codes are 6 characters, single use, valid enrol_code_ttl_h hours (24) after seeding. One code per guest because codes are single use. Room 401 is checked out to demo the inactive-booking path.",
+  "_about": "Mock booking system seed (spec §9). Dates are offsets in days from the seeding time, so the demo bookings are always current. Each guest's enrolment code is the first 4 letters of the first name plus the birth year (user decision 2026-12-05), single use, valid enrol_code_ttl_h hours (24) after seeding. Room 401 is checked out to demo the inactive-booking path.",
   "bookings": [
     {
       "id": 1, "room": "214", "checkin_offset_days": -1, "checkout_offset_days": 3, "status": "active",
       "guests": [
         {"first_name": "Ranjith", "last_name": "Gopalan", "birth_date": "1998-04-12"},
         {"first_name": "Priya", "last_name": "Gopalan", "birth_date": "2000-09-03"}
-      ],
-      "codes": ["A7K9Q2", "P4R8M1"]
+      ]
     },
     {
       "id": 2, "room": "305", "checkin_offset_days": 0, "checkout_offset_days": 2, "status": "active",
-      "guests": [{"first_name": "Jürg", "last_name": "Meier", "birth_date": "1985-02-20"}],
-      "codes": ["J3M8X4"]
+      "guests": [{"first_name": "Jürg", "last_name": "Meier", "birth_date": "1985-02-20"}]
     },
     {
       "id": 3, "room": "112", "checkin_offset_days": -2, "checkout_offset_days": 5, "status": "active",
-      "guests": [{"first_name": "Li", "last_name": "Wang", "birth_date": "1990-11-30"}],
-      "codes": ["L5T2W7"]
+      "guests": [{"first_name": "Li", "last_name": "Wang", "birth_date": "1990-11-30"}]
     },
     {
       "id": 4, "room": "401", "checkin_offset_days": -5, "checkout_offset_days": -1, "status": "checked_out",
-      "guests": [{"first_name": "Marta", "last_name": "Rossi", "birth_date": "1979-06-15"}],
-      "codes": ["Z9Y8X7"]
+      "guests": [{"first_name": "Marta", "last_name": "Rossi", "birth_date": "1979-06-15"}]
     }
   ]
 }

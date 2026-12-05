@@ -19,12 +19,13 @@ from fastapi.responses import PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from backend import apertus, bitmoji, db, limits
+from backend import admin, apertus, bitmoji, db, limits, puzzle, tts
 from backend.booking_provider import BookingProvider, MockBookingProvider
 from backend.config import Settings
 from backend.keys import build_key
 from backend.matching import avatars_match
 from backend.options import AvatarError, load_options, public_options, validate_avatar
+from backend.prompts import LANGUAGES
 
 STAFF = {"result": "staff"}
 RETRY = {"result": "retry"}
@@ -61,6 +62,18 @@ class VoiceBody(BaseModel):
 
 class Checkout(BaseModel):
     booking_id: int
+
+
+class Speak(BaseModel):
+    text: str = Field(min_length=1, max_length=400)
+    language: str = Field(pattern=f"^({'|'.join(LANGUAGES)})$")
+
+
+class Person(BaseModel):
+    room: str = Field(max_length=5)
+    first_name: str = Field(max_length=60)
+    last_name: str = Field(max_length=60)
+    birth_date: str = Field(max_length=10)
 
 
 class Sessions:
@@ -150,21 +163,23 @@ def create_app(settings: Settings | None = None, llm=None,
     def enrol_start(body: EnrolStart):
         with db.connect(settings.db_path) as conn:
             booking_id = provider.find_enrolment(conn, body.room, body.code)
-            guests = provider.guests(conn, booking_id) if booking_id is not None else []
-        if not guests:
-            return ASK_STAFF
-        sid = sessions.create("enrol", booking_id=booking_id, code=body.code, guest=None)
+            if booking_id is None:
+                return ASK_STAFF
+            guests = provider.guests(conn, booking_id)
+            holders = provider.code_holders(conn, booking_id, body.code)
+        sid = sessions.create("enrol", booking_id=booking_id, code=body.code, guest=None, index=None,
+                              holders=holders)
         return {"session_id": sid,
-                "guests": [{"guest_index": i, "display_name": g.display_name} for i, g in enumerate(guests)]}
+                "guests": [{"guest_index": i, "display_name": guests[i].display_name} for i in holders]}
 
     @app.post("/api/enrol/select")
     def enrol_select(body: EnrolSelect):
         session = sessions.get(body.session_id, "enrol")
         with db.connect(settings.db_path) as conn:
             guests = provider.guests(conn, session["booking_id"])
-        if not 0 <= body.guest_index < len(guests):
+        if body.guest_index not in session["holders"] or body.guest_index >= len(guests):
             raise HTTPException(422, "unknown guest_index")
-        session["guest"] = guests[body.guest_index]
+        session["guest"], session["index"] = guests[body.guest_index], body.guest_index
         return {"ok": True}
 
     @app.post("/api/enrol/save")
@@ -180,7 +195,8 @@ def create_app(settings: Settings | None = None, llm=None,
         key = build_key(guest.first_name, guest.birth_year)
         booking_id = session["booking_id"]
         with db.connect(settings.db_path) as conn:
-            if provider.find_enrolment(conn, provider.room_of(conn, booking_id) or "", session["code"]) != booking_id:
+            if (not provider.is_active(conn, booking_id)
+                    or session["index"] not in provider.code_holders(conn, booking_id, session["code"])):
                 return ASK_STAFF
             others = conn.execute(
                 "SELECT avatar_json FROM guests WHERE key = ? AND NOT "
@@ -198,7 +214,7 @@ def create_app(settings: Settings | None = None, llm=None,
                 "expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (booking_id, room, guest.first_name, guest.birth_year, key, json.dumps(avatar),
                  guest_expiry(checkout), db.iso(db.utcnow())))
-            provider.mark_code_used(conn, session["code"])
+            provider.mark_code_used(conn, booking_id, session["index"])
             db.audit(conn, "enrolled", room)
         sessions.drop(body.session_id)
         return {"ok": True}
@@ -213,7 +229,15 @@ def create_app(settings: Settings | None = None, llm=None,
                     or limits.key_locked(conn, key, settings.key_max_failures)):
                 db.audit(conn, "staff_escalation")
                 return STAFF
-        return {"session_id": sessions.create("lockout", key=key)}
+            # TODO: if several guests share a key, the puzzle shows the twin saved first.
+            saved = conn.execute("SELECT avatar_json FROM guests WHERE key = ? ORDER BY id LIMIT 1",
+                                 (key,)).fetchone()
+            secret = db.secret(conn)
+        started = {"session_id": sessions.create("lockout", key=key)}
+        if settings.lockout_mode == "puzzle":
+            started["puzzle"] = puzzle.build(json.loads(saved["avatar_json"]), options, secret, key) \
+                if saved else puzzle.decoy(options, secret, key)
+        return started
 
     def lockout_verify_sync(body: AvatarBody):
         session = sessions.get(body.session_id, "lockout")
@@ -274,6 +298,52 @@ def create_app(settings: Settings | None = None, llm=None,
             for row in deleted:
                 db.audit(conn, "deleted", row["room"])
         return {"deleted": len(deleted)}
+
+    @app.get("/api/tts")
+    def spoken_languages():
+        return {"languages": tts.languages(settings)}
+
+    @app.post("/api/tts")
+    def speak(body: Speak):
+        try:
+            audio = tts.synthesise(body.text, body.language, settings)
+        except tts.NotConfigured as e:
+            raise HTTPException(503, str(e)) from e
+        except tts.TTSError as e:
+            return PlainTextResponse(f"Voice service unavailable ({e})", status_code=502)
+        return Response(audio, media_type="audio/mpeg")
+
+    def admin_call(func, *args):
+        try:
+            with db.connect(settings.db_path) as conn:
+                return func(conn, *args)
+        except admin.AdminError as e:
+            raise HTTPException(422, str(e)) from e
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @app.get("/api/admin/guests")
+    def admin_guests():
+        return {"guests": admin_call(admin.list_people, provider, settings)}
+
+    @app.post("/api/admin/guests")
+    def admin_add(body: Person):
+        return admin_call(admin.add_person, provider, settings, body.room, body.first_name,
+                          body.last_name, body.birth_date)
+
+    @app.put("/api/admin/guests/{person_id}")
+    def admin_edit(person_id: int, body: Person):
+        return admin_call(admin.edit_person, provider, settings, person_id, body.room, body.first_name,
+                          body.last_name, body.birth_date)
+
+    @app.delete("/api/admin/guests/{person_id}")
+    def admin_delete(person_id: int):
+        admin_call(admin.delete_person, person_id)
+        return {"ok": True}
+
+    @app.post("/api/admin/guests/{person_id}/reset")
+    def admin_reset_person(person_id: int):
+        return admin_call(admin.reset_person, provider, settings, person_id)
 
     @app.post("/api/admin/reset")
     def admin_reset():

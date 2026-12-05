@@ -17,6 +17,7 @@ MAX_BYTES = 1_000_000
 SECRET_PATTERNS = [
     re.compile(r"sk-[A-Za-z0-9_\-]{20,}"),
     re.compile(r"keera_sk_[A-Za-z0-9_\-]{20,}"),
+    re.compile(r"\bsk_[0-9a-f]{40,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),
     re.compile(r"github_pat_[A-Za-z0-9_]{30,}"),
     re.compile(r"AKIA[0-9A-Z]{16}"),

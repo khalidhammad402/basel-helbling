@@ -56,11 +56,42 @@ def test_touch_flows_work_with_apertus_offline(make_client):
     assert attempt(client, "Jürg", 1985, TWIN_PRIYA)["result"] == case["expected"]["lockout_result"]
 
 
-def test_enrol_start_lists_guests_with_short_names(make_client):
+@pytest.mark.case("T14")
+def test_enrolment_code_is_first_four_letters_plus_birth_year(make_client):
+    case = load_case("T14")
     client = make_client()
-    out = client.post("/api/enrol/start", json={"room": "214", "code": "a7k9 q2"}).json()
-    assert out["guests"] == [{"guest_index": 0, "display_name": "Ranjith G."},
-                             {"guest_index": 1, "display_name": "Priya G."}]
+    inp = case["input"]
+    old = client.post("/api/enrol/start", json={"room": inp["room"], "code": inp["old_random_code"]}).json()
+    assert old == case["expected"]["old_random_code"]
+    out = client.post("/api/enrol/start", json={"room": inp["room"], "code": inp["typed_code"]}).json()
+    assert [g["display_name"] for g in out["guests"]] == case["expected"]["guests"]
+
+
+def test_enrol_start_lists_only_the_guest_who_owns_the_code(make_client):
+    client = make_client()
+    out = client.post("/api/enrol/start", json={"room": "214", "code": "priy 2000"}).json()
+    assert out["guests"] == [{"guest_index": 1, "display_name": "Priya G."}]
+
+
+def test_enrol_start_lists_every_guest_sharing_the_code(make_client):
+    client = make_client()
+    execute(client, "INSERT INTO booking_guests (booking_id, first_name, last_name, birth_date, "
+                    "code_expires_at) SELECT booking_id, 'Ranja', 'Gopalan', '1998-01-01', code_expires_at "
+                    "FROM booking_guests WHERE first_name = 'Ranjith'")
+    out = client.post("/api/enrol/start", json={"room": "214", "code": CODES["214a"]}).json()
+    assert [g["guest_index"] for g in out["guests"]] == [0, 2]
+
+
+def test_enrol_select_rejects_a_guest_with_another_code(make_client):
+    client = make_client()
+    sid = client.post("/api/enrol/start", json={"room": "214", "code": CODES["214a"]}).json()["session_id"]
+    assert client.post("/api/enrol/select", json={"session_id": sid, "guest_index": 1}).status_code == 422
+
+
+def test_one_guest_enrolling_leaves_the_other_code_open(make_client):
+    client = make_client()
+    enrol(client, "214", CODES["214a"], 0, TWIN_RANJITH)
+    assert enrol(client, "214", CODES["214b"], 1, TWIN_PRIYA) == {"ok": True}
 
 
 @pytest.mark.parametrize("room,code", [("214", "WRONG1"), ("305", CODES["214a"]),
@@ -105,11 +136,12 @@ def test_unknown_session_is_rejected(make_client):
 
 def test_same_key_and_same_twin_is_already_taken(make_client):
     client = make_client()
-    execute(client, "INSERT INTO booking_guests (booking_id, first_name, last_name, birth_date) "
-                    "SELECT id, 'Ranja', 'Gopalan', '1998-01-01' FROM bookings WHERE room = '214'")
+    execute(client, "INSERT INTO booking_guests (booking_id, first_name, last_name, birth_date, "
+                    "code_expires_at) SELECT booking_id, 'Ranja', 'Gopalan', '1998-01-01', code_expires_at "
+                    "FROM booking_guests WHERE first_name = 'Ranjith'")
     enrol(client, "214", CODES["214a"], 0, TWIN_RANJITH)
-    assert enrol(client, "214", CODES["214b"], 2, TWIN_RANJITH) == {"error": "already_taken"}
-    assert enrol(client, "214", CODES["214b"], 2, TWIN_PRIYA) == {"ok": True}
+    assert enrol(client, "214", CODES["214a"], 2, TWIN_RANJITH) == {"error": "already_taken"}
+    assert enrol(client, "214", CODES["214a"], 2, TWIN_PRIYA) == {"ok": True}
 
 
 def test_different_key_may_reuse_a_twin(make_client):
@@ -213,3 +245,21 @@ def test_avatar_proxy_returns_502_when_bitmoji_fails(make_client, monkeypatch):
     monkeypatch.setattr(bitmoji, "fetch_png", failing)
     r = make_client().get("/avatar?scale=3")
     assert r.status_code == 502 and r.text
+
+
+def test_avatar_with_a_scene_is_saved_and_needed_for_access(make_client):
+    client = make_client()
+    twin = {**TWIN_PRIYA, "background": "alps"}
+    assert enrol(client, "214", CODES["214b"], 1, twin) == {"ok": True}
+    assert attempt(client, "Priya", 2000, TWIN_PRIYA) == {"result": "retry"}
+    assert attempt(client, "Priya", 2000, twin) == {"result": "granted", "room": "214"}
+
+
+def test_database_from_an_older_version_is_rebuilt(make_client):
+    client = make_client()
+    path = client.app.state.settings.db_path
+    with sqlite3.connect(path) as conn:
+        conn.execute("PRAGMA user_version = 1")
+        conn.execute("DROP TABLE booking_guests")
+    again = make_client(db_path=path)
+    assert enrol(again, "214", CODES["214a"], 0, TWIN_RANJITH) == {"ok": True}

@@ -40,7 +40,7 @@ CASES = [
     ("lockout_builder", "en", "check my twin", [{"type": "check_twin"}]),
     ("lockout_builder", "en", "save it", []),
     ("checkin", "en", "room two-one-four", [{"type": "set_room", "value": "214"}]),
-    ("checkin", "en", "code A7 K9 Q2", [{"type": "set_code", "value": "A7K9Q2"}]),
+    ("checkin", "en", "my code is R A N J 1998", [{"type": "set_code", "value": "RANJ1998"}]),
     ("lockout", "de", "Ranjith, neunzehnhundertachtundneunzig",
      [{"type": "set_key", "first_name": "Ranjith", "birth_year": 1998}]),
     ("lockout", "fr", "Jürg, mille neuf cent quatre-vingt-cinq",

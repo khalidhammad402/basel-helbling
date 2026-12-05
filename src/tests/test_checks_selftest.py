@@ -16,7 +16,7 @@ import slop_scan  # noqa: E402
 FAKE_KEY = "sk-" + "a1B2c3D4e5F6g7H8i9J0k1L2m3"
 
 
-@pytest.mark.parametrize("text", [FAKE_KEY, "keera" + "_sk_" + "Ab1_Cd2-Ef3Gh4Ij5Kl6Mn7Op8",'api_key = "' + "Z" * 24 + '"',
+@pytest.mark.parametrize("text", [FAKE_KEY, "keera" + "_sk_" + "Ab1_Cd2-Ef3Gh4Ij5Kl6Mn7Op8", "sk" + "_" + "0a1b2c3d4e5f" * 4, 'api_key = "' + "Z" * 24 + '"',
                                   "-----BEGIN RSA " + "PRIVATE KEY-----"])
 def test_secret_patterns_catch_planted_secret(text):
     assert any(p.search(text) for p in basic_ci.SECRET_PATTERNS)

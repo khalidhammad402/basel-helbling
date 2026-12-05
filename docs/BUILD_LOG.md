@@ -31,6 +31,16 @@ Append a new entry for every step, with the newest entry at the bottom. Never de
 | D5 | Spec says "staff action" can reset a key's lockout; no staff endpoint is specified, so only `/api/admin/reset` resets it (TODO in code). | PROPOSED |
 | D6 | Face shape counts in the match (spec §3), but the six Bitmoji face shapes look almost the same, and at check-in the shape is picked by the camera or at random. A guest who does not remember it fails the lockout. The page now prints the shape name under each face tile and the mascot says the name. Options for the team: keep as is, or take the face shape out of the match in `avatar_options.json` (`in_match`). The second option changes confirmed behaviour, so the user must decide. | OPEN |
 | D7 | `bitmoji_base.scale` is 3 in `avatar_options.json`, but the Bitmoji server renders scale 3 at the scale-1 size (112 px wide). Valid sizes are 1, 2 and 4. The page sends its own `scale` (4 for the twin, 2 for the tiles). The config value is unchanged. | NOTED |
+| D8 | Enrolment code: **DECIDED (user, 2026-12-05): the code is the first 4 letters of the first name plus the birth year** (the Layer 1 key, e.g. `RANJ1998`), one per guest, still single use and valid 24 h. This replaces the random 6-character codes of spec §9 and §11.1. Trade-off the user accepted: anyone who knows a guest's first name, birth year and room can enrol in their place before they do. | DECIDED |
+| D9 | Voice: **DECIDED (user, 2026-12-05): the robot is called Hemi and always listens**; she acts only on a sentence that contains her name, or on what follows within 9 s. The microphone button switches listening on and off. Privacy note for the report: while listening is on, the browser's speech recogniser (Chrome and Edge: a cloud service) receives the audio all the time. **REVERSED (user, 2026-12-05, second round): "annoying … getting distracted by anything that we speak".** Back to press-to-talk; the only change to the original is a longer wait (10 s to start speaking, 3 s of silence ends the request). The name Hemi stays in the greeting only. | REVERSED |
+| D10 | Robot voice: **DECIDED (user, 2026-12-05): ElevenLabs**, one voice per language (`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_EN/DE/FR/IT` in `.env`). Every line the robot speaks is sent to ElevenLabs, including Apertus replies. Spec §2.2 named only the browser voice, which stays as the fallback. | DECIDED |
+| D11 | Admin page: **DECIDED (user, 2026-12-05): simple page at `/admin/`, no PIN, demo only.** Its endpoints (`/api/admin/guests…`) are open to anyone who can reach the server. Not in the spec (§14 lists no staff console). | DECIDED |
+| D12 | Background scene: **DECIDED (user, 2026-12-05): six drawn scenes, not colours.** My choice (the user said "you draw and decide"): the scene is a new layer `background` that **counts in the match** and may be empty. To take it out of the match, set `in_match` to false in `avatar_options.json`. | DECIDED, match rule to confirm |
+| D13 | Puzzle lockout: **DECIDED (user, 2026-12-05, "if we do not like it, we will remove it later"):** after name and birth year the page shows the saved twin with two pieces missing and the guest fills in only those. This replaces the full rebuild of spec §5.2 and weakens §11.2: most of the twin is shown to anyone who knows the name and birth year, and the secret shrinks to two pieces. Switch back with `lockout_mode = "full"` in `src/backend/config.py`. | DECIDED |
+| D14 | The database layout changed (codes moved onto the booking guests, new `meta` table). A database from an older version is dropped and seeded again at start (`SCHEMA_VERSION` in `db.py`), so twins saved before are gone. A copy of the old file is at `src/data/hoteltwin-before-v2.db` (git-ignored). | NOTED |
+| D15 | Three items are mandatory at check-in: **DECIDED (user, 2026-12-05, second round).** "Save my twin" is off below three stars, and a spoken or typed "save" is refused with a line that says why. My choice: the rule lives in the page only (`core.canSave`); `/api/enrol/save` still accepts any valid twin, because the count needs the twin the guest started from, which the backend does not keep. | DECIDED, page only |
+| D16 | Hair and hat are one item: **DECIDED (user, 2026-12-05, second round)**, because a hat hides the hair and the guest cannot remember it. One tab "Hair or hat"; picking a hat removes the hair and the other way round; the pair counts as one star and as one puzzle piece. `"field": "hair"` on the `hat` layer in `avatar_options.json` groups them. The backend still accepts a twin with both (older twins stay valid) and compares both layers. | DECIDED |
+| D17 | Scarf: **DECIDED (user, 2026-12-05, second round, "it would be better if we can have a scarf")**: new layer `scarf`, six colours, may be empty, counts as an item, in the match and as a puzzle piece. Bitmoji head previews have no scarf, so the page draws it (inline SVG under the chin); this replaces the "no scarf" note in D1. A lip shade is possible as well (`lipstick_tone` changes the Bitmoji picture) but was not built. My choice, to confirm: the scarf counts in the match, like the scene in D12. | DECIDED, match rule to confirm |
 
 ---
 
@@ -267,3 +277,134 @@ Built test-first with the test-driven-development skill. Each batch's tests were
 - D6 (face shape in the match) needs a decision.
 - Phone-size layout works but is not polished: the dock covers the lower tiles until the page is scrolled.
 - Nothing is committed yet. A pull request from `feat/frontend` would also contain the unmerged `feat/backend` commits.
+
+### 2026-12-05 – Step 5: eight changes after the first demo (model: Claude Fable 5.2, branch `feat/frontend`)
+
+The user asked for eight targeted changes, discussed them first and confirmed each one (D8 to D14). Fallback commit before the work: `49181fa`. Nothing of this step is committed or pushed yet.
+
+**What changed, by request**
+1. **ElevenLabs voice.** `src/backend/tts.py` + `POST /api/tts {text, language}` (audio/mpeg; 503 without key or voice, 502 when ElevenLabs fails) and `GET /api/tts` (languages that have a voice). Model `eleven_flash_v2_5` (checked live; the key may not list models, so the id was tested by generating speech). Audio is cached in memory by voice and text. `voice.js` plays it and falls back to the browser voice when there is no voice for the language, when ElevenLabs fails, or when it needs more than 2.5 s. The secret scan got a pattern for ElevenLabs keys.
+2. **Always listening, name "Hemi".** `voice.js` keeps the browser recogniser open and restarts it; it pauses while the robot speaks. `core.wakeRequest()` finds the name (Hemi, Hemmy, Hämi, Emmy … with or without "hey") and returns the request. Name alone: she listens for 9 s. After each answer she listens 9 s for a follow-up without the name. The microphone button switches listening on and off (green dot = on, ring = listening to you). The text field says "Say “Hemi …” or type here".
+3. **Enrolment code = first 4 letters + birth year** (D8). Codes are no longer stored as text: `booking_guests` has `code_expires_at` and `code_used`, and `MockBookingProvider.code_holders()` compares the typed code with each guest's key. `/api/enrol/start` returns only the guest or guests the code belongs to, so the "Who are you?" step shows only when two guests of a room share a key. The page explains the rule in the mascot's line, under the field and in the placeholder; the Apertus prompt knows it too.
+4. **Admin page** `/admin/` (`src/frontend/admin/`, English only): list of people with room, stay, code and status (expected, registered, checked out; flags for an expired code and a locked key), add, edit, remove, "Reset twin" (deletes the twin, opens a new code, clears failed tries: this is the staff reset D5 asked for), "Check out room", "Reset demo data". Refreshes every 4 s. Backend: `src/backend/admin.py`, `GET/POST /api/admin/guests`, `PUT/DELETE /api/admin/guests/{id}`, `POST /api/admin/guests/{id}/reset`. A twin is never returned.
+5. **Stars and buttons.** Cause of "Surprise me is stuck on 1 or 2 stars": each item had only a 60% chance. `core.randomise()` now changes three randomly chosen items so that each differs from the start twin and from the current one; the rest stay random. Second fix: the mascot's line now follows the stars down as well (Undo, Start again), before it only changed on the way up. New browser test `src/scripts/ui_buttons.py` presses every tile, colour and tool and compares stars, pressed tile, Undo and Redo with its own model (413 presses, no difference found).
+6. **Scenes.** Six SVG pictures drawn for this project in `src/frontend/scenes/` (Swiss Alps, beach, city at night, desert, outer space, under the sea), new layer `background` in `avatar_options.json` (no Bitmoji parameter; the page draws it behind the twin), new tab "Scene". Counts as an item for the stars and in the match (D12).
+7. **Memorise view.** After a successful save the twin fills the screen for 5 s with its items in words (four languages, `NAMES` in `i18n.js`), a countdown bar and a translucent cross. Cross, Escape or the 5 s close it; then the "Twin saved" screen follows as before.
+8. **Puzzle lockout** (D13). `src/backend/puzzle.py`: `/api/lockout/start` also returns `puzzle: {avatar, missing}`. Two removable layers are blanked, one of them hair or beard; filled layers are blanked before empty ones; the pair is fixed per key (HMAC with a secret kept in the database), so asking again shows nothing new. An unknown key gets a made-up twin in the same form. `/api/lockout/verify` is unchanged and still compares the whole avatar; try limits are unchanged. The page shows only the two missing tabs and refuses changes to other layers.
+
+**Files**
+- New: `src/backend/{tts,puzzle,admin}.py`, `src/frontend/admin/{index.html,admin.css,admin.js}`, `src/frontend/scenes/*.svg` (6), `src/scripts/ui_buttons.py`, `src/tests/{test_tts,test_puzzle,test_admin}.py`.
+- Changed: `src/backend/{main,db,booking_provider,config,bitmoji,prompts}.py`, `avatar_options.json`, `seed.json`; `src/frontend/{app,core,voice,avatar,i18n}.js`, `index.html`, `styles.css`; `src/checks/basic_ci.py`; `src/scripts/{ui_smoke,apertus_smoke}.py`; tests and `acceptance_cases.json`.
+- New settings in `config.py`: `lockout_mode` ("puzzle" or "full"), `admin_stay_days` (3), `elevenlabs_model`, `tts_timeout_s`.
+
+**Confirmed cases added (T14 to T19, "User decision 2026-12-05")**: code = 4 letters + year; puzzle with two missing pieces; scene counts in the match; Surprise me gives three stars; the robot acts only when called Hemi; a person added on the admin page can check in. No existing expected answer was changed. Tests that used the old random codes now use the new ones (`tests/helpers.py`); the canonical-string test gained `|background=none`; the "same answer shape for unknown keys" test runs in `full` mode and has a puzzle twin in `test_puzzle.py`.
+
+**How to run and test**
+- Start: `./run.ps1` or `cd src; ..\.venv\Scripts\python -m uvicorn backend.main:app --port 8000`. Kiosk: `http://127.0.0.1:8000/`, admin: `http://127.0.0.1:8000/admin/`. Use Chrome or Edge and allow the microphone.
+- Demo codes: room 214 `RANJ1998` and `PRIY2000`, room 305 `JURG1985`, room 112 `LI1990`. Codes expire 24 h after seeding; "Reset twin" on the admin page opens a new one.
+- `python src/checks/all.py`: all checks pass, 19 of 19 cases, 314 tests.
+- `.venv/Scripts/python src/scripts/ui_smoke.py [folder]` and `.venv/Scripts/python src/scripts/ui_buttons.py [folder]`: both pass in Edge. They blank the ElevenLabs key, so they use no credits. The smoke test speaks to the page through a stand-in for the speech recogniser and still calls live Apertus.
+
+**Verified live**
+- ElevenLabs through the server in en, de, fr, it; the page fetched and played a line and the mouth moved while it played. Usual answer time 0.3 to 0.5 s; the first French and Italian call took about 10 s once (cold voice), which is why the 2.5 s fallback exists.
+- Apertus: "Hemi, I would like the beach in the background" set the scene; "give me a red beret and no glasses" still works.
+
+**Not verified / open**
+- A real microphone: wake word spellings, echo from the speakers and background noise were tested only with injected transcripts. The headless browser refuses the recogniser, and the page then shows the microphone as off.
+- Speech recognition needs Chrome or Edge; Firefox has none, and the page then only offers typing.
+- D12: confirm that the scene should count in the match. D6 (face shape) is still open.
+- Several guests with the same key: the puzzle shows the twin saved first (TODO in `main.py`).
+- The admin page has no login and the stay length of a booking made there is fixed at 3 days (TODO in `admin.py`).
+- The technical report must mention D8, D9, D10 and D13 (they change the security and privacy story of spec §11).
+- Playwright prints a harmless `ConnectionResetError` when the test server stops on Python 3.15.
+
+### 2026-12-05 – Step 6: six changes after the second demo (model: Claude Fable 5.2, branch `feat/frontend`)
+
+The user tried the result of Step 5 and asked for six changes (D9 reversed, D15 to D17). Nothing of Step 5 or Step 6 is committed or pushed; the fallback commit is still `49181fa`.
+
+**What changed, by request**
+1. **Microphone as it was, but more patient** (D9 reversed). The always-on listening and the wake word are gone (`core.wakeRequest`, the 9 s follow-up, the green "on" dot). One press on the microphone starts listening, the request ends by itself, a second press stops it. New in `voice.js`: the recogniser runs in continuous mode with two timers of its own, `FIRST_WORD_MS = 10000` (time to start speaking) and `PAUSE_MS = 3000` (silence that ends the request). Before, the browser ended the session at the first short pause.
+2. **Three items are mandatory** (D15). `core.canSave(draft, start, options)`; `#primary` is disabled on the check-in builder until three stars are lit; "save" by voice or text answers with the new line `needThree`. The hint under the stars says "Add three items that don't look like you."
+3. **Hair and hat are one item** (D16). `core.fieldOf`, `core.itemFields`; `applyAction` clears the other layer of the same item; one tab with 13 tiles (none, six hairstyles, six hats); hair colours are off while a hat is on. Stars, Surprise me (`randomise` works on items) and the puzzle (`puzzle.fields`) count the pair once. The Apertus prompt says that the screen does the replacing.
+4. **Scarf** (D17). Layer `scarf` in `avatar_options.json` (`red_scarf`, `yellow_scarf`, `green_scarf`, `blue_scarf`, `purple_scarf`, `pink_scarf`, each with a `hex`), new tab "Scarf", drawn by `avatar.dress()` as an inline SVG under the chin, named in the memorise view and by the mascot, known to the Apertus prompt.
+5. **No flash of the saved twin at lockout.** Cause: the picture frame kept the last picture and scene until the new picture had loaded, so the puzzle screen showed the complete twin for a moment. `avatar.clear()` now empties picture, scene and scarf when a builder opens and when the page returns to the robot face.
+6. **Access message.** `granted` is now "Welcome back! You have been granted access." (de "Willkommen zurück! Der Zugang ist freigegeben.", fr "Bon retour ! L'accès vous est accordé.", it "Bentornato! L'accesso è stato concesso.").
+
+**Files**
+- Changed: `src/backend/avatar_options.json`, `puzzle.py`, `prompts.py`; `src/frontend/{app,core,voice,avatar,i18n}.js`, `index.html`, `styles.css`; `src/scripts/{ui_smoke,ui_buttons}.py`; `src/tests/{test_matching,test_puzzle,test_frontend_core}.py`, `tests/js/core_runner.mjs`, `tests/cases/acceptance_cases.json`. No new files.
+
+**Confirmed cases**
+- Added, "User decision 2026-12-05, second round": **T20** save needs three items; **T21** a hat replaces the hair and the pair counts once; **T22** the scarf counts in the match.
+- **Removed: T18** ("the robot acts only when called Hemi"). The user reversed that decision in this round. The case was added in Step 5 and never committed, so the goalpost guard (it compares with HEAD, T1 to T13) is not affected. The user should know that a case was removed.
+- The canonical-string test gained `|scarf=none`; puzzle tests now speak of items instead of layers. No other expected answer changed.
+
+**How to run and test**
+- Start as before (`./run.ps1`); kiosk `http://127.0.0.1:8000/`, admin `http://127.0.0.1:8000/admin/`. Reload the page with Ctrl+F5 after the update.
+- `python src/checks/all.py`: all checks pass, 21 of 21 cases, 392 tests.
+- `.venv/Scripts/python src/scripts/ui_smoke.py` and `.venv/Scripts/python src/scripts/ui_buttons.py`: both pass in Edge (437 presses compared). New checks: the microphone is off until pressed, a 2 s pause does not end the listening and 3 s do, a second press stops it; Save is off with two items and "save it" does not save; hair and hats share one tab; scarf and scene are drawn; the puzzle opens with an empty frame and the saved twin is never shown (this check fails when `avatar.clear()` is taken out, tried once); the robot says that access is granted.
+
+**Not verified / open**
+- A real microphone and speaker. The pause timers were tested with a stand-in recogniser. Whether 3 s feels right is for the user to judge (`PAUSE_MS` in `voice.js`).
+- D15: the three-items rule is not enforced by the backend. D17 and D12: confirm that scarf and scene count in the match. D6 is still open.
+- The scarf sits at a fixed place under the chin. It was checked by eye on two faces; a very wide beard may cover part of it.
+- The technical report should mention D13, D15, D16 and D17 (they change the avatar model of spec §3), and no longer D9's always-on microphone.
+
+### 2026-12-05 – Step 6b: microphone closes at once, admin reset does nothing (model: Claude Fable 5.2, branch `feat/frontend`)
+
+The user reported after Step 6: the microphone closes as soon as it is pressed, and the front desk cannot reset the data ("the backend does not respond").
+
+**What was found**
+- The backend was up and answered in milliseconds. Its log showed no reset request from the admin page and no voice request from the kiosk, so both failures happened in the browser.
+- Admin: every destructive button asked through `window.confirm`. A browser that suppresses pop-ups (an embedded preview, or "stop this page from showing dialogs") answers "no" without showing anything, so nothing was sent.
+- Microphone: in a real Edge window on this machine the recogniser opened, heard speech and closed after 3 s of silence, as designed. In the user's browser it ends at once. The page did not say why, and since Step 6 it no longer reopened the recogniser when the browser ended it. The likely cause is a blocked microphone for the page; this was not confirmed on the user's browser.
+
+**What changed**
+- `src/frontend/admin/`: the question is asked in a box on the page (`<dialog id="ask">`, "Yes, do it" / "Cancel") for Reset twin, Check out room, Remove and Reset demo data. No browser pop-up is used any more.
+- `src/frontend/voice.js`: when the browser ends the recogniser by itself, the page opens it again (after 250 ms, at most 30 times) until its own timers end the request (10 s to start, 3 s of silence). Results without words (noise) no longer start the 3 s timer. Errors `not-allowed`, `service-not-allowed` and `audio-capture` end the listening and the robot says the new line `micBlocked` ("The microphone is blocked for this page. Allow it in the address bar, or type instead.", four languages).
+- `src/scripts/ui_smoke.py`: new checks for the early end, the noise result, the blocked microphone, the question box (Cancel and Yes) and "Reset demo data".
+
+**How to test**
+- `python src/checks/all.py`: all checks pass, 21 of 21 cases. `ui_smoke.py` and `ui_buttons.py` pass in Edge.
+- By hand: open `http://127.0.0.1:8000/` in Chrome or Edge (not in an editor preview), Ctrl+F5, press the microphone. If the robot says the microphone is blocked, click the lock icon in the address bar and allow the microphone.
+
+**Open**
+- The cause on the user's browser is not confirmed. If the microphone still closes at once without the "blocked" line, the browser's console output is needed.
+
+### 2026-12-05 – Step 7: walkthrough video for the presentation, recording done, joining open (model: Claude Fable 5.2, branch `feat/frontend`)
+
+The user asked for a walkthrough video for the presentation: silent guest, but the robot really speaking, the typed requests live through Apertus with a guest voiceover (voice `ELEVENLABS_VOICE_USER`, added to `.env` by the user), a short switch to German and back, and a focus on the features that matter for the jury.
+
+**What was built**
+- `src/scripts/demo_video.py`: starts its own backend on a spare port with a throwaway database, drives the kiosk in headless Edge (1280×720) and saves every frame the browser draws with the time it was drawn. No ffmpeg is needed for recording.
+- `src/scripts/demo_video_hud.js`: added to the page only while recording. It draws the cursor, click rings, the caption pill and the title cards, and notes every sound: the robot's clips (the same audio the page plays, with start time and where the page cut it), the interface tones, and any use of the browser voice.
+- `src/scripts/demo_video_join.py`: builds one MP4 from a take (frames by their timestamps, sound mixed with numpy). **Not run yet**: it needs a full ffmpeg. The ffmpeg bundled with Playwright has no sound codecs, and the install of `imageio-ffmpeg` into `.venv` was not approved yet (the user was promised a question before any install).
+
+**The story (about 3 min 12 s)**
+1. Title card, robot face. Guest: "Hello! I would like to check in." Then "Room 214, my code is RANJ1998" (Apertus fills both fields).
+2. Builder: blue mohawk by touch, Save still off; "Give me red heart glasses and a red scarf, please." (two changes from one sentence, three stars, Save on).
+3. Switch to German: "Im Hintergrund hätte ich gern die Schweizer Alpen." The robot answers in German. Back to English, save, memorise view.
+4. "Later that evening": "I forgot my key card.", "I am Ranjith, born in 1998.", puzzle with two missing pieces, one wrong try (key lost, tiles shuffled), "Give me a blue mohawk.", access granted, room 214.
+5. "And a stranger?": same name and birth year, three wrong tries, staff screen. End card.
+- Left out on purpose: the front desk page, the camera face scan (skipped with the Skip button), the microphone (requests are visibly typed, so the video does not claim live speech recognition).
+
+**State**
+- Final take: `%TEMP%\hoteltwin-video\take-1` (9,746 frames, 16 robot clips, 7 guest clips, 76 tones, no fallback to the browser voice, no script fallback used). Stills and a contact sheet were checked by eye.
+- Not checked: how it sounds, and the joined MP4 (does not exist yet).
+- The video will be larger than 1 MB, so it must stay out of git.
+
+**How to run**
+- Rehearsal at no cost: `.venv/Scripts/python src/scripts/demo_video.py <folder> --mute`.
+- Real take: `.venv/Scripts/python src/scripts/demo_video.py <folder> [--takes 2]` (spends ElevenLabs credits for the robot's lines of each take; guest lines are kept on disk and paid once).
+- Join: `.venv/Scripts/python src/scripts/demo_video_join.py <folder>/take-1 [output.mp4]`.
+
+**Notes**
+- "My hair was a blue mohawk" set only the style; "Give me a blue mohawk" sets style and colour. The video uses the second wording.
+- Captions and cards are recorder overlays, not part of the product.
+
+### 2026-12-05 – Step 7b: walkthrough video joined (model: Claude Fable 5.2, branch `feat/frontend`)
+
+- The user approved the install: `imageio-ffmpeg` in `.venv` (dev-only, bundled ffmpeg 9.0.2, no system-wide change).
+- `src/scripts/demo_video_join.py` ran on the final take. Result: `%USERPROFILE%\Videos\HotelTwin\hotel-twin-walkthrough.mp4`, outside the repo, 12.9 MB, 3 min 13 s, 1280×720, 30 fps, H.264 with AAC sound.
+- One change after the first run: the picture is converted to the standard colour range (`yuv420p`, tv range), which presentation software plays more reliably than the full range that JPEG frames give.
+- Checked by measurement: the sound track has signal at the start of all 25 spoken lines (18 robot, 7 guest) and is silent during the opening title card. Checked by eye: frames taken from the MP4.
+- Not checked: how the voices sound and how the mix feels. Nobody has listened to it yet.
