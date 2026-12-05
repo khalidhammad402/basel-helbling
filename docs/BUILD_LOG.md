@@ -408,3 +408,9 @@ The user asked for a walkthrough video for the presentation: silent guest, but t
 - One change after the first run: the picture is converted to the standard colour range (`yuv420p`, tv range), which presentation software plays more reliably than the full range that JPEG frames give.
 - Checked by measurement: the sound track has signal at the start of all 25 spoken lines (18 robot, 7 guest) and is silent during the opening title card. Checked by eye: frames taken from the MP4.
 - Not checked: how the voices sound and how the mix feels. Nobody has listened to it yet.
+
+### 2026-12-05 – Step 8: commit and push of Steps 5 to 7 (model: Claude Fable 5.2, branch `feat/frontend`)
+
+- The user asked to push all changes. Two commits on `feat/frontend`: `4f7fd25` (puzzle lockout, scarf, scenes, voices, front desk page; 44 files) and `48b0c4e` (walkthrough video recorder). The pre-commit checks passed on both (21 of 21 cases).
+- Pushed to `origin/feat/frontend` (new branch on GitHub). No pull request was opened; the branch still contains the unmerged `feat/backend` commits.
+- Hosting was asked for as well. Offered: a tunnel from the laptop or a cloud host (Render). **The user chose "not now"**, so the site runs locally only (`http://127.0.0.1:8000/`). If it is hosted later, settle first that the front desk page has no login and that `/api/tts` and `/api/voice` let any visitor spend ElevenLabs credits and Apertus quota; the user's answer for now was to leave it open.
