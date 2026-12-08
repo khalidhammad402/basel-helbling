@@ -414,3 +414,10 @@ The user asked for a walkthrough video for the presentation: silent guest, but t
 - The user asked to push all changes. Two commits on `feat/frontend`: `4f7fd25` (puzzle lockout, scarf, scenes, voices, front desk page; 44 files) and `48b0c4e` (walkthrough video recorder). The pre-commit checks passed on both (21 of 21 cases).
 - Pushed to `origin/feat/frontend` (new branch on GitHub). No pull request was opened; the branch still contains the unmerged `feat/backend` commits.
 - Hosting was asked for as well. Offered: a tunnel from the laptop or a cloud host (Render). **The user chose "not now"**, so the site runs locally only (`http://127.0.0.1:8000/`). If it is hosted later, settle first that the front desk page has no login and that `/api/tts` and `/api/voice` let any visitor spend ElevenLabs credits and Apertus quota; the user's answer for now was to leave it open.
+
+### 2026-12-08 – Step 9: everything on main (model: Claude Opus 5.5, branch `feat/frontend`)
+
+- The user asked for all submission code on GitHub. `main` on `khalidhammad402/basel-helbling` (public, default branch) still held only the bootstrap commit.
+- Options offered: fast-forward `main`, three pull requests (the change is 67 files, over the PR checker's 50-file limit), or leave it on the branch. **The user chose the fast-forward.** `main` moved from `c9709e1` to `874a018` with no merge commit and nothing rewritten. This skipped the pull-request review and the anti-slop PR check; the GitHub pipeline ran on the push and passed (run 48057920005).
+- Question answered for the report: a local Apertus needs no code change (OpenAI-compatible endpoint set in `.env`). Still leaving the hotel today: ElevenLabs (robot's sentences), Bitmoji (twin options), and browser speech recognition (audio, in Chrome and Edge). The technical report must show that no data leaves the on-premises environment, so these need a local replacement or must be named as demo shortcuts.
+- This entry is on `feat/frontend` only; `main` is one log commit behind.
